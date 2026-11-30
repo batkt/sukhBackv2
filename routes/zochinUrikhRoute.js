@@ -146,25 +146,39 @@ async function checkQuotaAndPermissions(residentId, baiguullagiinId, barilgiinId
   const OrshinSuugch = require("../models/orshinSuugch");
   const EzenUrisanMashinModel = require("sukhParking-v1").EzenUrisanMashin;
   const { db } = require("zevbackv2");
+  const { zochniiTokhirgooAvya } = require("../utils/zochinTokhirgoo");
+
+  let zochinTurulNer = "Оршин суугч";
+  try {
+    const khariltsagchModel = require("../models/khariltsagch")(db.erunkhiiKholbolt);
+    const khEzen = await khariltsagchModel.findById(residentId).lean();
+    if (khEzen) zochinTurulNer = "Харилцагч";
+  } catch (_) {}
 
   const masterSetting = await findResidentMasterSetting({
     residentId,
     baiguullagiinId,
     barilgiinId,
     tukhainBaaziinKholbolt,
-    zochinTurul: "Оршин суугч",
+    zochinTurul: zochinTurulNer,
   });
 
   let buildingSettings = null;
   if (!baiguullagiinId || !barilgiinId) {
-    const rObj = await OrshinSuugch(tukhainBaaziinKholbolt).findById(residentId) ||
-      await OrshinSuugch(tukhainBaaziinKholbolt).findOne({
+    const rObj = await OrshinSuugch(db.erunkhiiKholbolt).findById(residentId) ||
+      await OrshinSuugch(db.erunkhiiKholbolt).findOne({
         $or: [{ _id: residentId }, { id: String(residentId) }]
       });
 
     if (rObj && rObj.toots && rObj.toots.length > 0) {
       baiguullagiinId = baiguullagiinId || rObj.toots[0].baiguullagiinId;
       barilgiinId = barilgiinId || rObj.toots[0].barilgiinId;
+    } else if (rObj) {
+      baiguullagiinId = baiguullagiinId || rObj.baiguullagiinId;
+      barilgiinId = barilgiinId || rObj.barilgiinId;
+    }
+    if (baiguullagiinId && (!tukhainBaaziinKholbolt || String(tukhainBaaziinKholbolt.baiguullagiinId || "") !== String(baiguullagiinId))) {
+      tukhainBaaziinKholbolt = getKholboltByBaiguullagiinId(baiguullagiinId) || tukhainBaaziinKholbolt;
     }
   }
 
@@ -178,11 +192,13 @@ async function checkQuotaAndPermissions(residentId, baiguullagiinId, barilgiinId
     if (!targetBarilga && baiguullagaRecord?.barilguud?.length > 0) {
       targetBarilga = baiguullagaRecord.barilguud[0];
     }
-    buildingSettings =
+    buildingSettings = zochniiTokhirgooAvya(
       targetBarilga?.zochinTokhirgoo ||
-      targetBarilga?.tokhirgoo?.zochinTokhirgoo ||
-      baiguullagaRecord?.zochinTokhirgoo ||
-      baiguullagaRecord?.tokhirgoo?.zochinTokhirgoo;
+        targetBarilga?.tokhirgoo?.zochinTokhirgoo ||
+        baiguullagaRecord?.zochinTokhirgoo ||
+        baiguullagaRecord?.tokhirgoo?.zochinTokhirgoo,
+      zochinTurulNer,
+    );
   }
 
   const effectiveTotal = Math.max(
@@ -263,7 +279,57 @@ router.post("/ezenUrisanMashin", tokenShalgakh, async (req, res, next) => {
       return res.status(403).json({ success: false, message: "Танд зочин урих эрх байхгүй байна" });
     }
 
-    if (quotaInfo.effectiveTotal > 0 && quotaInfo.remaining <= 0) {
+    const EzenUrisanMashinModel = require("sukhParking-v1").EzenUrisanMashin;
+    const orgId = String(quotaInfo.baiguullagiinId || baiguullagiinId);
+    const plateRegex = new RegExp(`^\\s*${plate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
+
+    async function syncActiveUilchluulegchToGuest(savedDoc) {
+      try {
+        const latestUil = await Uilchluulegch(activeKholbolt, true)
+          .findOne({ baiguullagiinId: orgId, mashiniiDugaar: plateRegex })
+          .sort({ createdAt: -1 });
+        if (!latestUil) return false;
+        const tuukh = latestUil.tuukh || [];
+        const lastIdx = tuukh.length > 0 ? tuukh.length - 1 : -1;
+        const lastTuukh = lastIdx >= 0 ? tuukh[lastIdx] : null;
+        const tsagiinTuukh = lastTuukh?.tsagiinTuukh || [];
+        const lastTsag = tsagiinTuukh[tsagiinTuukh.length - 1] || tsagiinTuukh[0];
+        const orsonTsag = lastTsag?.orsonTsag;
+        const garsanTsag =
+          lastTsag?.garsanTsag ||
+          lastTuukh?.garsanTsag ||
+          latestUil.garakhTsag;
+        if (!orsonTsag || garsanTsag) return false;
+
+        latestUil.turul = "Зочин";
+        latestUil.urisanMashin = savedDoc.toObject ? savedDoc.toObject() : savedDoc;
+        if (lastIdx >= 0) {
+          latestUil.tuukh[lastIdx].turul = "Зочин";
+          latestUil.markModified("tuukh");
+        }
+        await latestUil.save();
+        return true;
+      } catch (err) {
+        console.warn("⚠️ [ZOCHIN] syncActiveUilchluulegchToGuest warning:", err.message);
+        return false;
+      }
+    }
+
+    // Check for existing active/pending invitation (`tuluv: 1` inside, or `tuluv: 0` waiting)
+    const existingActive = await EzenUrisanMashinModel(activeKholbolt)
+      .findOne({
+        baiguullagiinId: orgId,
+        urisanMashiniiDugaar: plate,
+        tuluv: { $in: [0, 1] },
+      })
+      .sort({ tuluv: -1, createdAt: -1 });
+
+    const isSameOwnerExisting =
+      existingActive &&
+      (String(existingActive.ezenId || "") === String(residentId) ||
+        String(existingActive.ezemshigchiinId || "") === String(residentId));
+
+    if (!isSameOwnerExisting && quotaInfo.effectiveTotal > 0 && quotaInfo.remaining <= 0) {
       return res.status(403).json({
         success: false,
         message:
@@ -273,132 +339,55 @@ router.post("/ezenUrisanMashin", tokenShalgakh, async (req, res, next) => {
       });
     }
 
-    const EzenUrisanMashinModel = require("sukhParking-v1").EzenUrisanMashin;
-
-    const orgId = String(quotaInfo.baiguullagiinId || baiguullagiinId);
-    const plateRegex = new RegExp(`^\\s*${plate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i");
-
-    // ШАЛГАЛТ: Зогсоолд аль хэдийн орсон (идэвхтэй байгаа) машиныг урихыг хориглоно
-    let isInside = false;
-
-    // 1. Локал зогсоолын систем (Uilchluulegch) дээр машин одоо зогсоол дотор байгаа эсэх
-    try {
-      const latestUilchluulegch = await Uilchluulegch(activeKholbolt, true)
-        .findOne({
-          baiguullagiinId: orgId,
-          mashiniiDugaar: plateRegex,
-        })
-        .sort({ createdAt: -1 })
-        .lean();
-
-      if (latestUilchluulegch) {
-        const tuukh = latestUilchluulegch.tuukh || [];
-        const lastTuukh = tuukh[tuukh.length - 1] || tuukh[0];
-        const tsagiinTuukh = lastTuukh?.tsagiinTuukh || [];
-        const lastTsag = tsagiinTuukh[tsagiinTuukh.length - 1] || tsagiinTuukh[0];
-        const orsonTsag = lastTsag?.orsonTsag;
-        const garsanTsag =
-          lastTsag?.garsanTsag ||
-          lastTuukh?.garsanTsag ||
-          latestUilchluulegch.garakhTsag;
-        if (orsonTsag && !garsanTsag) {
-          isInside = true;
-        }
-      }
-    } catch (checkErr) {
-      console.warn("Uilchluulegch isInside check warning:", checkErr.message);
-    }
-
-    // 2. Түрээсийн зогсоол (ZochinZogsooliinTuukh) дээр машин одоо зогсоол дотор байгаа эсэх
-    if (!isInside) {
-      try {
-        const activeZochin = await ZochinZogsooliinTuukh(activeKholbolt)
+    if (existingActive) {
+      let alreadyExited = false;
+      if (Number(existingActive.tuluv) === 0) {
+        const urilgiinOgnoo = existingActive.createdAt || existingActive.ognoo;
+        const duussanZochlolt = await ZochinZogsooliinTuukh(activeKholbolt)
           .findOne({
             baiguullagiinId: orgId,
             mashiniiDugaar: plateRegex,
-            orsonTsag: { $exists: true, $ne: null },
-            $or: [
-              { garsanTsag: { $exists: false } },
-              { garsanTsag: null },
-            ],
+            garsanTsag: { $exists: true, $ne: null },
+            ...(urilgiinOgnoo ? { orsonTsag: { $gte: new Date(urilgiinOgnoo) } } : {}),
           })
-          .sort({ createdAt: -1 })
-          .lean();
-
-        if (activeZochin) {
-          isInside = true;
-        }
-      } catch (checkErr) {
-        console.warn("ZochinZogsooliinTuukh isInside check warning:", checkErr.message);
-      }
-    }
-
-    if (isInside) {
-      return res.status(400).json({
-        success: false,
-        message: "Тухайн машин зогсоолд орсон байна.",
-      });
-    }
-
-    // Check for duplicate pending invitation for exact same plate
-    const existingPending = await EzenUrisanMashinModel(activeKholbolt).findOne({
-      baiguullagiinId: orgId,
-      urisanMashiniiDugaar: plate,
-      tuluv: 0
-    });
-
-    if (existingPending) {
-      /* ─── ХЭРЭГЛЭГДСЭН УРИЛГЫГ ӨӨРӨӨ ХААНА ────────────────────────────
-       *
-       * Урилгын төлөв өмнө нь ГАРАХ үед хаагддаггүй байсан тул машин орж
-       * гараад ч `tuluv: 0` хэвээр үлддэг. Тэр нь «аль хэдийн хүлээлгэнд
-       * байна» гэж дараагийн урилгыг хаадаг — машин нь аль хэдийн явчихсан
-       * атал эзэн нь дахиж урьж чаддаггүй.
-       *
-       * Иймд зүгээр хориглохын оронд урилга ҮНЭХЭЭР хүлээлгэнд байгаа
-       * эсэхийг шалгана: урилга үүссэнээс хойш тэр машин орж гарсан
-       * (ДУУССАН) зочлолттой бол урилга нь хэрэглэгдсэн гэсэн үг —
-       * хаагаад шинийг нь зөвшөөрнө.
-       */
-      const urilgiinOgnoo = existingPending.createdAt || existingPending.ognoo;
-      const duussanZochlolt = await ZochinZogsooliinTuukh(activeKholbolt)
-        .findOne({
-          baiguullagiinId: orgId,
-          mashiniiDugaar: new RegExp(`^\\s*${plate.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}\\s*$`, "i"),
-          garsanTsag: { $exists: true, $ne: null },
-          ...(urilgiinOgnoo ? { orsonTsag: { $gte: new Date(urilgiinOgnoo) } } : {}),
-        })
-        .sort({ garsanTsag: -1 })
-        .lean()
-        .catch(() => null);
-
-      if (duussanZochlolt) {
-        await EzenUrisanMashinModel(activeKholbolt)
-          .updateOne({ _id: existingPending._id }, { $set: { tuluv: 2 } })
+          .sort({ garsanTsag: -1 })
+          .lean()
           .catch(() => null);
-        console.log(
-          `ℹ️ [ZOCHIN] ${plate}: өмнөх урилга хэрэглэгдсэн байсныг хаалаа ` +
-            `(гарсан ${new Date(duussanZochlolt.garsanTsag).toISOString()}) — шинэ урилга зөвшөөрнө`,
-        );
-      } else {
-        // OVERRIDE: Хүлээлгэнд байгаа урилгыг шинэ мэдээллээр дарж шинэчилнэ
-        existingPending.barilgiinId = quotaInfo.barilgiinId || barilgiinId ? String(quotaInfo.barilgiinId || barilgiinId) : existingPending.barilgiinId;
-        existingPending.ezenId = String(residentId);
-        existingPending.ezemshigchiinId = String(residentId);
-        existingPending.ezemshigchiinNer = req.body.ezemshigchiinNer || existingPending.ezemshigchiinNer || "";
-        existingPending.ezemshigchiinRegister = req.body.ezemshigchiinRegister || existingPending.ezemshigchiinRegister || "";
-        existingPending.ezemshigchiinUtas = req.body.ezemshigchiinUtas || existingPending.ezemshigchiinUtas || "";
-        existingPending.urisanMashiniiDugaar = plate;
-        existingPending.davtamjiinTurul = quotaInfo.effectiveType;
-        existingPending.zochinErkhiinToo = quotaInfo.effectiveTotal;
-        existingPending.tusBurUneguiMinut = quotaInfo.effectiveMinutes;
-        existingPending.tuluv = 0;
-        existingPending.ognoo = new Date();
-        existingPending.createdAt = new Date();
-        existingPending.updatedAt = new Date();
 
-        const savedDoc = await existingPending.save();
-        console.log(`ℹ️ [ZOCHIN] ${plate}: хүлээлгэнд байсан урилгыг шинэ мэдээллээр дарж шинэчлэв`);
+        if (duussanZochlolt) {
+          alreadyExited = true;
+          await EzenUrisanMashinModel(activeKholbolt)
+            .updateOne({ _id: existingActive._id }, { $set: { tuluv: 2 } })
+            .catch(() => null);
+        }
+      }
+
+      if (!alreadyExited) {
+        // OVERRIDE: Идэвхтэй (`tuluv: 1`) эсвэл хүлээлгэнд (`tuluv: 0`) байгаа урилгыг шинэчилнэ
+        const wasInside = Number(existingActive.tuluv) === 1;
+        existingActive.barilgiinId = quotaInfo.barilgiinId || barilgiinId ? String(quotaInfo.barilgiinId || barilgiinId) : existingActive.barilgiinId;
+        existingActive.ezenId = String(residentId);
+        existingActive.ezemshigchiinId = String(residentId);
+        existingActive.ezemshigchiinNer = req.body.ezemshigchiinNer || existingActive.ezemshigchiinNer || "";
+        existingActive.ezemshigchiinRegister = req.body.ezemshigchiinRegister || existingActive.ezemshigchiinRegister || "";
+        existingActive.ezemshigchiinUtas = req.body.ezemshigchiinUtas || existingActive.ezemshigchiinUtas || "";
+        existingActive.urisanMashiniiDugaar = plate;
+        existingActive.davtamjiinTurul = quotaInfo.effectiveType;
+        existingActive.zochinErkhiinToo = quotaInfo.effectiveTotal;
+        existingActive.tusBurUneguiMinut = quotaInfo.effectiveMinutes;
+        existingActive.ognoo = new Date();
+        existingActive.updatedAt = new Date();
+        if (!wasInside) {
+          existingActive.createdAt = new Date();
+        }
+
+        const savedDoc = await existingActive.save();
+        const isNowInside = await syncActiveUilchluulegchToGuest(savedDoc);
+        if (!wasInside && isNowInside) {
+          savedDoc.tuluv = 1;
+          await savedDoc.save();
+        }
+        console.log(`ℹ️ [ZOCHIN] ${plate}: урилга шинэчлэгдлээ (tuluv=${savedDoc.tuluv})`);
 
         const zuvshuurugdsunTulburiinTurul =
           req.body.tulburiinTurul === "ezen" && quotaInfo.nekhemjlekhEsekh
@@ -451,6 +440,11 @@ router.post("/ezenUrisanMashin", tokenShalgakh, async (req, res, next) => {
     });
 
     const savedDoc = await newDoc.save();
+    const isNowInside = await syncActiveUilchluulegchToGuest(savedDoc);
+    if (isNowInside) {
+      savedDoc.tuluv = 1;
+      await savedDoc.save();
+    }
 
     // Түрээсийн зогсоолын системд бүртгүүлэх. Оршин суугч төлбөрийг өөрөө
     // даах эсэхийг урилга үүсгэхдээ сонгоно (tulburiinTurul: "ezen" | "zochin").
@@ -474,21 +468,6 @@ router.post("/ezenUrisanMashin", tokenShalgakh, async (req, res, next) => {
       tulburiinTurul: zuvshuurugdsunTulburiinTurul,
       gereeniiId: req.body.gereeniiId,
     });
-
-    if (
-      tureesKhariu &&
-      !tureesKhariu.success &&
-      (tureesKhariu.status === 409 ||
-        (tureesKhariu.message && tureesKhariu.message.includes("зогсоолд орсон")))
-    ) {
-      await EzenUrisanMashinModel(activeKholbolt)
-        .deleteOne({ _id: savedDoc._id })
-        .catch(() => null);
-      return res.status(400).json({
-        success: false,
-        message: "Тухайн машин зогсоолд орсон байна.",
-      });
-    }
 
     // Socket Emit to resident channel
     try {
@@ -992,15 +971,20 @@ router.get("/zochinQuotaStatus", tokenShalgakh, async (req, res, next) => {
     // 1. Resolve IDs from profile if they failed initially
     if (!baiguullagiinId || !barilgiinId) {
       const OrshinSuugch = require("../models/orshinSuugch");
-      // CRITICAL: Look in the Tenant DB (tukhainBaaziinKholbolt), not the Master DB
-      const rObj = await OrshinSuugch(req.body.tukhainBaaziinKholbolt).findById(residentId) ||
-        await OrshinSuugch(req.body.tukhainBaaziinKholbolt).findOne({
+      const rObj = await OrshinSuugch(db.erunkhiiKholbolt).findById(residentId) ||
+        await OrshinSuugch(db.erunkhiiKholbolt).findOne({
           $or: [{ _id: residentId }, { id: String(residentId) }]
         });
 
       if (rObj && rObj.toots && rObj.toots.length > 0) {
         baiguullagiinId = baiguullagiinId || rObj.toots[0].baiguullagiinId;
         barilgiinId = barilgiinId || rObj.toots[0].barilgiinId;
+      } else if (rObj) {
+        baiguullagiinId = baiguullagiinId || rObj.baiguullagiinId;
+        barilgiinId = barilgiinId || rObj.barilgiinId;
+      }
+      if (baiguullagiinId && (!tukhainBaaziinKholbolt || String(tukhainBaaziinKholbolt.baiguullagiinId || "") !== String(baiguullagiinId))) {
+        tukhainBaaziinKholbolt = getKholboltByBaiguullagiinId(baiguullagiinId) || tukhainBaaziinKholbolt;
       }
     }
 

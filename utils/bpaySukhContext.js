@@ -5,6 +5,11 @@ const { getKholboltByBaiguullagiinId } = require("./dbConnection");
 
 const CENTRALIZED_ORG_ID = "698e7fd3b6dd386b6c56a808";
 
+function cleanId(v) {
+  const s = String(v || "").trim();
+  return !s || s === "null" || s === "undefined" ? "" : s;
+}
+
 /**
  * WALLET_API-аар (Амарсөх 698e7fd3b6dd386b6c56a808) нэвтэрсэн оршин суугчийн
  * `walletBairId`-аар Төрийн банк (BPay) горимтой СӨХ болон барилгыг олно.
@@ -15,6 +20,8 @@ async function resolveBpaySukhContext({
   barilgiinId,
   tukhainBaaziinKholbolt,
 }) {
+  baiguullagiinId = cleanId(baiguullagiinId) || undefined;
+  barilgiinId = cleanId(barilgiinId) || undefined;
   const orgIdStr = String(baiguullagiinId || "");
   if (orgIdStr && orgIdStr !== CENTRALIZED_ORG_ID) {
     const matchedKholbolt =
