@@ -1,19 +1,24 @@
 const fs = require("fs");
 const path = require("path");
 const mongoose = require("mongoose");
-const walletApiService = require("../services/walletApiService");
 
-// Load tokhirgoo.env (same pattern as extractBpayPayments.js)
-const envPath = path.join(__dirname, "../tokhirgoo/tokhirgoo.env");
-if (fs.existsSync(envPath)) {
-  const envContent = fs.readFileSync(envPath, "utf-8");
-  envContent.split("\n").forEach((line) => {
-    const [key, ...vals] = line.split("=");
-    if (key && vals.length) {
-      process.env[key.trim()] = vals.join("=").trim().replace(/^["']|["']$/g, "");
-    }
-  });
+// Load tokhirgoo.env BEFORE requiring walletApiService (it reads WALLET_API_BASE_URL at load time)
+for (const envFile of ["../tokhirgoo/tokhirgoo.env", "../tokhirgoo/local.env"]) {
+  const envPath = path.join(__dirname, envFile);
+  if (fs.existsSync(envPath)) {
+    const envContent = fs.readFileSync(envPath, "utf-8");
+    envContent.split("\n").forEach((line) => {
+      const trimmed = line.trim();
+      if (!trimmed || trimmed.startsWith("#")) return;
+      const [key, ...vals] = trimmed.split("=");
+      if (key && vals.length) {
+        process.env[key.trim()] = vals.join("=").trim().replace(/^["']|["']$/g, "");
+      }
+    });
+  }
 }
+
+const walletApiService = require("../services/walletApiService");
 
 const CONCURRENCY = 5;
 
