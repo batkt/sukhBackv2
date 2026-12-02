@@ -7,35 +7,49 @@ const GuilgeeAvlaguud = require("../models/guilgeeAvlaguud");
 const ShilenDansZarlaga = require("../models/shilenDansZarlaga");
 const Geree = require("../models/geree");
 const Ajiltan = require("../models/ajiltan");
+const Baiguullaga = require("../models/baiguullaga");
 
 /**
- * Монгол Улсын Санхүүгийн 4 тайлан, Давхар бичилтийн журнал,
- * Цалин бодолт, НДШ (НД-7, НД-8), ХХОАТ (ТТ-11) тайлангийн контроллер.
+ * Монгол Улсын Санхүүгийн 4 тайлан (СБТ-1, ОДТ-2, МГТ-3, ӨӨТ-4),
+ * Давхар бичилтийн журнал, Дансны хуулга, Цалин бодолт, НДШ (НД-7, НД-8), ХХОАТ (ТТ-11).
+ *
+ * Тэмдэглэл: Гадаад санхүүгийн сан/API-тай холбох үед зөвхөн энэ контроллер эсвэл
+ * sankhuuRoute-ийн дуудалтыг солиход хангалттай байхаар тусгаарлагдсан.
  */
 
 const SANKHUU_DANSUUD = {
-  "1010": { ner: "Касс (Бэлэн мөнгө)", turul: "asset", ded: "current" },
-  "1020": { ner: "Харилцах данс (Банк)", turul: "asset", ded: "current" },
-  "1210": { ner: "Дансны авлага", turul: "asset", ded: "current" },
-  "1220": { ner: "Хасагдах НӨАТ", turul: "asset", ded: "current" },
-  "1510": { ner: "Үндсэн хөрөнгө", turul: "asset", ded: "noncurrent" },
-  "2010": { ner: "Дансны өглөг", turul: "liability", ded: "current" },
-  "2110": { ner: "Цалингийн өглөг", turul: "liability", ded: "current" },
-  "2210": { ner: "НӨАТ-ын өглөг", turul: "liability", ded: "current" },
-  "2220": { ner: "НДШ-ийн өглөг", turul: "liability", ded: "current" },
-  "2230": { ner: "ХХОАТ-ын өглөг", turul: "liability", ded: "current" },
-  "2510": { ner: "Урт хугацаат өр төлбөр", turul: "liability", ded: "noncurrent" },
-  "3010": { ner: "Эздийн өмч / Эхний үлдэгдэл", turul: "equity", ded: "capital" },
-  "3410": { ner: "Хуримтлагдсан ашиг", turul: "equity", ded: "retained" },
-  "4010": { ner: "Үндсэн үйл ажиллагааны орлого", turul: "revenue", ded: "operating" },
-  "5010": { ner: "Үйл ажиллагааны зардал", turul: "expense", ded: "operating" },
+  "1010": { ner: "Касс (Бэлэн мөнгө)", turul: "asset", ded: "cash" },
+  "1020": { ner: "Харилцах данс (Банк)", turul: "asset", ded: "cash" },
+  "1210": { ner: "Дансны авлага", turul: "asset", ded: "receivable" },
+  "1220": { ner: "Татвар, НӨАТ-ын авлага", turul: "asset", ded: "receivable" },
+  "1310": { ner: "Бараа материал", turul: "asset", ded: "inventory" },
+  "1410": { ner: "Урьдчилж төлсөн зардал / тооцоо", turul: "asset", ded: "prepaid" },
+  "1510": { ner: "Үндсэн хөрөнгө (анхны өртөг)", turul: "asset", ded: "fixed" },
+  "1520": { ner: "Хуримтлагдсан элэгдэл", turul: "asset", ded: "accumulated_dep" },
+  "1610": { ner: "Биет бус ба урт хугацаат хөрөнгө", turul: "asset", ded: "intangible" },
+  "2010": { ner: "Дансны өглөг", turul: "liability", ded: "payable" },
+  "2110": { ner: "Цалингийн өглөг", turul: "liability", ded: "salary_payable" },
+  "2210": { ner: "НӨАТ-ын өглөг", turul: "liability", ded: "tax_payable" },
+  "2220": { ner: "НДШ-ийн өглөг", turul: "liability", ded: "tax_payable" },
+  "2230": { ner: "ХХОАТ-ын өглөг", turul: "liability", ded: "tax_payable" },
+  "2310": { ner: "Урьдчилж орсон орлого", turul: "liability", ded: "deferred_rev" },
+  "2510": { ner: "Урт хугацаат зээл, өр төлбөр", turul: "liability", ded: "long_term" },
+  "3010": { ner: "Хувь нийлүүлсэн хөрөнгө / Эздийн өмч", turul: "equity", ded: "capital" },
+  "3210": { ner: "Дахин үнэлгээний болон бусад нөөц", turul: "equity", ded: "reserve" },
+  "3410": { ner: "Хуримтлагдсан ашиг (өмнөх үеийн)", turul: "equity", ded: "retained" },
+  "3420": { ner: "Ногдол ашиг", turul: "equity", ded: "dividend" },
+  "4010": { ner: "Борлуулалт, үйлчилгээний орлого", turul: "revenue", ded: "operating" },
+  "4110": { ner: "Хүү, торгууль, бусад орлого", turul: "revenue", ded: "other" },
+  "5010": { ner: "Борлуулалт, үйлчилгээний өртөг", turul: "expense", ded: "cogs" },
+  "5020": { ner: "Ашиглалт, засвар үйлчилгээний зардал", turul: "expense", ded: "operating" },
   "5110": { ner: "Цалингийн зардал", turul: "expense", ded: "salary" },
   "5120": { ner: "НДШ-ийн зардал (Байгууллага)", turul: "expense", ded: "salary" },
-  "5210": { ner: "Орлогын татварын зардал", turul: "expense", ded: "tax" },
+  "5130": { ner: "Элэгдлийн зардал", turul: "expense", ded: "depreciation" },
+  "5140": { ner: "Ерөнхий ба удирдлагын зардал", turul: "expense", ded: "admin" },
+  "5210": { ner: "Орлогын албан татварын зардал", turul: "expense", ded: "tax" },
 };
 
 const MONGOL_KHUND_KHUUDAS_KHUNGULULT = (tatvarNogdokh) => {
-  // Монгол Улсын ХХОАТ-ын хуулийн сарын татварын хөнгөлөлт (сарын орлогоос хамаарч)
   if (tatvarNogdokh <= 0) return 0;
   if (tatvarNogdokh <= 500000) return 20000;
   if (tatvarNogdokh <= 1000000) return 18000;
@@ -86,17 +100,15 @@ async function ajiltanShalgakh(req, res) {
 }
 
 function ognooKhyazgaar(ekhlekhOgnoo, duusakhOgnoo) {
-  const ekhlel = ekhlekhOgnoo ? new Date(ekhlekhOgnoo) : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
+  const ekhlel = ekhlekhOgnoo
+    ? new Date(ekhlekhOgnoo)
+    : new Date(new Date().getFullYear(), new Date().getMonth(), 1);
   ekhlel.setHours(0, 0, 0, 0);
   const tugsgul = duusakhOgnoo ? new Date(duusakhOgnoo) : new Date();
   tugsgul.setHours(23, 59, 59, 999);
   return { ekhlel, tugsgul };
 }
 
-/**
- * СӨХ-ийн бодит гүйлгээ (guilgeeAvlaguud + shilenDansZarlaga)-г
- * давхар бичилтийн журналын мөр хэлбэрт хөрвүүлнэ.
- */
 async function sukhBoditGuilgeeAvya(kholbolt, baiguullagiinId, barilgiinId, tugsgul) {
   const barilgiinIdObj = toId(barilgiinId);
   const allBarilgaIds = barilgiinIdObj ? [barilgiinId, barilgiinIdObj] : [barilgiinId];
@@ -106,7 +118,10 @@ async function sukhBoditGuilgeeAvya(kholbolt, baiguullagiinId, barilgiinId, tugs
     .select("_id toot")
     .lean();
   const allGereeIds = Array.from(
-    new Set([...gerees.map((g) => String(g._id)), ...gerees.map((g) => toId(g._id)).filter(Boolean)]),
+    new Set([
+      ...gerees.map((g) => String(g._id)),
+      ...gerees.map((g) => toId(g._id)).filter(Boolean),
+    ]),
   );
   const tootMap = new Map(gerees.map((g) => [String(g._id), g.toot || ""]));
 
@@ -175,9 +190,10 @@ async function sukhBoditGuilgeeAvya(kholbolt, baiguullagiinId, barilgiinId, tugs
   for (const z of zarlaguud) {
     const dun = Number(z.dun || 0);
     if (dun <= 0) continue;
-    let expDans = "5010";
+    let expDans = "5020";
     if (z.angilal === "Цалин") expDans = "5110";
     else if (z.angilal === "НДШ, татвар") expDans = "5120";
+    else if (z.angilal === "Банкны шимтгэл" || z.angilal === "Бусад") expDans = "5140";
     rows.push({
       _id: `sukh-exp-${z._id}`,
       ognoo: z.ognoo,
@@ -199,8 +215,234 @@ async function sukhBoditGuilgeeAvya(kholbolt, baiguullagiinId, barilgiinId, tugs
 }
 
 /**
+ * СБТ-1, ОДТ-2, МГТ-3, ӨӨТ-4 тайлангуудыг Эхний / Эцсийн харьцуулсан баганатай тооцоолно.
+ */
+function buildTailan4(accStats, rangeJournal) {
+  const begNet = (code) => accStats[code]?.ekhniiNet || 0; // Дт эерэг, Кт сөрөг
+  const endNet = (code) => accStats[code]?.etssiinNet || 0;
+  const begSum = (codes) => codes.reduce((s, c) => s + begNet(c), 0);
+  const endSum = (codes) => codes.reduce((s, c) => s + endNet(c), 0);
+
+  const periodRev = (code) =>
+    (accStats[code]?.guilgeeKredit || 0) - (accStats[code]?.guilgeeDebet || 0);
+  const periodExp = (code) =>
+    (accStats[code]?.guilgeeDebet || 0) - (accStats[code]?.guilgeeKredit || 0);
+  const begRev = (code) => -begNet(code);
+  const begExp = (code) => begNet(code);
+
+  // 1. ОРЛОГЫН ДЭЛГЭРЭНГҮЙ ТАЙЛАН (ОДТ-2) — Тайлант үе ба Өмнөх үе (эхний хүртэлх хуримтлагдсан)
+  const odtCalc = (revFn, expFn) => {
+    const borluulaltOrlogo = Math.max(0, revFn("4010"));
+    const borluulaltUrtug = Math.max(0, expFn("5010"));
+    const niitAshig = borluulaltOrlogo - borluulaltUrtug;
+    const busadOrlogo = Math.max(0, revFn("4110"));
+    const ashiglaltZardal = Math.max(0, expFn("5020"));
+    const tsalinZardal = Math.max(0, expFn("5110"));
+    const ndshZardal = Math.max(0, expFn("5120"));
+    const elegdelZardal = Math.max(0, expFn("5130"));
+    const udirdlagaZardal = Math.max(0, expFn("5140"));
+    const niitUilZardal =
+      ashiglaltZardal + tsalinZardal + ndshZardal + elegdelZardal + udirdlagaZardal;
+    const tatvariinUmnukh = niitAshig + busadOrlogo - niitUilZardal;
+    const orlogiinTatvar = Math.max(0, expFn("5210"));
+    const tseverAshig = tatvariinUmnukh - orlogiinTatvar;
+    return {
+      borluulaltOrlogo,
+      borluulaltUrtug,
+      niitAshig,
+      busadOrlogo,
+      ashiglaltZardal,
+      tsalinZardal,
+      ndshZardal,
+      elegdelZardal,
+      udirdlagaZardal,
+      niitUilZardal,
+      tatvariinUmnukh,
+      orlogiinTatvar,
+      tseverAshig,
+    };
+  };
+
+  const odtCurrent = odtCalc(periodRev, periodExp);
+  const odtPrev = odtCalc(begRev, begExp);
+
+  // 2. САНХҮҮ БАЙДЛЫН ТАЙЛАН (СБТ-1) — Эхний үлдэгдэл vs Эцсийн үлдэгдэл
+  const sbtSnapshot = (netFn, retainedProfit) => {
+    const mungu = netFn("1010") + netFn("1020");
+    const avlaga = netFn("1210") + netFn("1220");
+    const baraa = netFn("1310");
+    const urdchiljTulsun = netFn("1410");
+    const ergeltiinKhurungu = mungu + avlaga + baraa + urdchiljTulsun;
+
+    const undsenKhurungu = netFn("1510") + netFn("1520"); // 1520 нь Кт (сөрөг)
+    const bietBusKhurungu = netFn("1610");
+    const ergeltiinBusKhurungu = undsenKhurungu + bietBusKhurungu;
+    const niitKhurungu = ergeltiinKhurungu + ergeltiinBusKhurungu;
+
+    const dansniiUglug = -netFn("2010");
+    const tsalinUglug = -netFn("2110");
+    const tatvarUglug = -netFn("2210") - netFn("2220") - netFn("2230");
+    const urdchiljOrson = -netFn("2310");
+    const boginoUglug = dansniiUglug + tsalinUglug + tatvarUglug + urdchiljOrson;
+    const urtUglug = -netFn("2510");
+    const niitUrTulbur = boginoUglug + urtUglug;
+
+    const khuviNiiluulsen = -netFn("3010");
+    const nuuts = -netFn("3210");
+    const khurimtlagdsanAshig = -netFn("3410") - netFn("3420") + retainedProfit;
+    const niitUmch = khuviNiiluulsen + nuuts + khurimtlagdsanAshig;
+    const niitUrUmch = niitUrTulbur + niitUmch;
+
+    return {
+      mungu,
+      avlaga,
+      baraa,
+      urdchiljTulsun,
+      ergeltiinKhurungu,
+      undsenKhurungu,
+      bietBusKhurungu,
+      ergeltiinBusKhurungu,
+      niitKhurungu,
+      dansniiUglug,
+      tsalinUglug,
+      tatvarUglug,
+      urdchiljOrson,
+      boginoUglug,
+      urtUglug,
+      niitUrTulbur,
+      khuviNiiluulsen,
+      nuuts,
+      khurimtlagdsanAshig,
+      niitUmch,
+      niitUrUmch,
+      tentsuuEsekh: Math.abs(niitKhurungu - niitUrUmch) < 1,
+    };
+  };
+
+  const begProfitCum =
+    -(begSum(["4010", "4110"])) - begSum(["5010", "5020", "5110", "5120", "5130", "5140", "5210"]);
+  const endProfitCum =
+    -(endSum(["4010", "4110"])) - endSum(["5010", "5020", "5110", "5120", "5130", "5140", "5210"]);
+
+  const sbtEkhnii = sbtSnapshot(begNet, begProfitCum);
+  const sbtEtssiin = sbtSnapshot(endNet, endProfitCum);
+
+  // 3. МӨНГӨН ГҮЙЛГЭЭНИЙ ТАЙЛАН (МГТ-3)
+  let undsenOrlogo = 0;
+  let undsenZarlaga = 0;
+  let khurunguOrlogo = 0;
+  let khurunguZarlaga = 0;
+  let sankhuuOrlogo = 0;
+  let sankhuuZarlaga = 0;
+
+  for (const entry of rangeJournal) {
+    let cashDelta = 0;
+    const others = [];
+    for (const m of entry.mur || []) {
+      if (m.dans === "1010" || m.dans === "1020") {
+        cashDelta += Number(m.debet || 0) - Number(m.kredit || 0);
+      } else {
+        others.push(m.dans);
+      }
+    }
+    if (cashDelta === 0) continue;
+    if (others.some((c) => c === "1510" || c === "1610")) {
+      if (cashDelta > 0) khurunguOrlogo += cashDelta;
+      else khurunguZarlaga += Math.abs(cashDelta);
+    } else if (others.some((c) => c === "2510" || c === "3010" || c === "3210" || c === "3420")) {
+      if (cashDelta > 0) sankhuuOrlogo += cashDelta;
+      else sankhuuZarlaga += Math.abs(cashDelta);
+    } else {
+      if (cashDelta > 0) undsenOrlogo += cashDelta;
+      else undsenZarlaga += Math.abs(cashDelta);
+    }
+  }
+
+  const undsenTsever = undsenOrlogo - undsenZarlaga;
+  const khurunguTsever = khurunguOrlogo - khurunguZarlaga;
+  const sankhuuTsever = sankhuuOrlogo - sankhuuZarlaga;
+  const tseverMungunGuilgee = undsenTsever + khurunguTsever + sankhuuTsever;
+  const ekhniiMungu = begNet("1010") + begNet("1020");
+  const etssiinMungu = ekhniiMungu + tseverMungunGuilgee;
+
+  // 4. ӨМЧИЙН ӨӨРЧЛӨЛТИЙН ТАЙЛАН (ӨӨТ-4) — Матриц бүтэц
+  const uutEkhniiCapital = -begNet("3010");
+  const uutEkhniiReserve = -begNet("3210");
+  const uutEkhniiRetained = -begNet("3410") + begProfitCum;
+  const uutEkhniiNiit = uutEkhniiCapital + uutEkhniiReserve + uutEkhniiRetained;
+
+  const uutNemeltCapital =
+    (accStats["3010"]?.guilgeeKredit || 0) - (accStats["3010"]?.guilgeeDebet || 0);
+  const uutNemeltReserve =
+    (accStats["3210"]?.guilgeeKredit || 0) - (accStats["3210"]?.guilgeeDebet || 0);
+  const uutNogdolAshig =
+    -((accStats["3420"]?.guilgeeDebet || 0) - (accStats["3420"]?.guilgeeKredit || 0));
+
+  const uutEtssiinCapital = uutEkhniiCapital + uutNemeltCapital;
+  const uutEtssiinReserve = uutEkhniiReserve + uutNemeltReserve;
+  const uutEtssiinRetained = uutEkhniiRetained + odtCurrent.tseverAshig + uutNogdolAshig;
+  const uutEtssiinNiit = uutEtssiinCapital + uutEtssiinReserve + uutEtssiinRetained;
+
+  return {
+    sankhuuBaidal: {
+      ekhnii: sbtEkhnii,
+      etssiin: sbtEtssiin,
+    },
+    orlogoDelgerengui: {
+      omnoh: odtPrev,
+      tailant: odtCurrent,
+    },
+    mungunGuilgee: {
+      undsenOrlogo,
+      undsenZarlaga,
+      undsenTsever,
+      khurunguOrlogo,
+      khurunguZarlaga,
+      khurunguTsever,
+      sankhuuOrlogo,
+      sankhuuZarlaga,
+      sankhuuTsever,
+      tseverMungunGuilgee,
+      ekhniiMungu,
+      etssiinMungu,
+    },
+    umchiinUurchlult: {
+      ekhnii: {
+        capital: uutEkhniiCapital,
+        reserve: uutEkhniiReserve,
+        retained: uutEkhniiRetained,
+        niit: uutEkhniiNiit,
+      },
+      nemelt: {
+        capital: uutNemeltCapital,
+        reserve: uutNemeltReserve,
+        retained: 0,
+        niit: uutNemeltCapital + uutNemeltReserve,
+      },
+      tseverAshig: {
+        capital: 0,
+        reserve: 0,
+        retained: odtCurrent.tseverAshig,
+        niit: odtCurrent.tseverAshig,
+      },
+      nogdolAshig: {
+        capital: 0,
+        reserve: 0,
+        retained: uutNogdolAshig,
+        niit: uutNogdolAshig,
+      },
+      etssiin: {
+        capital: uutEtssiinCapital,
+        reserve: uutEtssiinReserve,
+        retained: uutEtssiinRetained,
+        niit: uutEtssiinNiit,
+      },
+    },
+  };
+}
+
+/**
  * POST /sankhuu/tailan
- * Санхүүгийн 4 тайлан, Дансны товчоо, Ерөнхий журнал, Авлага/Өглөг
  */
 exports.sankhuuTailan = asyncHandler(async (req, res) => {
   const ctx = await ajiltanShalgakh(req, res);
@@ -209,24 +451,28 @@ exports.sankhuuTailan = asyncHandler(async (req, res) => {
   const { ekhlel, tugsgul } = ognooKhyazgaar(req.body.ekhlekhOgnoo, req.body.duusakhOgnoo);
   const oroltsuulakhSukh = req.body.oroltsuulakhSukh !== false;
 
-  const manualRows = await SankhuuJournal(ctx.kholbolt)
-    .find({
-      baiguullagiinId: ctx.baiguullagiinId,
-      barilgiinId: ctx.barilgiinId,
-      ognoo: { $lte: tugsgul },
-    })
-    .sort({ ognoo: 1, createdAt: 1 })
-    .lean();
-
-  const sukhRows = oroltsuulakhSukh
-    ? await sukhBoditGuilgeeAvya(ctx.kholbolt, ctx.baiguullagiinId, ctx.barilgiinId, tugsgul)
-    : [];
+  const [baiguullaga, manualRows, sukhRows] = await Promise.all([
+    Baiguullaga(db.erunkhiiKholbolt)
+      .findById(ctx.baiguullagiinId)
+      .select("ner register barilguud._id barilguud.ner")
+      .lean(),
+    SankhuuJournal(ctx.kholbolt)
+      .find({
+        baiguullagiinId: ctx.baiguullagiinId,
+        barilgiinId: ctx.barilgiinId,
+        ognoo: { $lte: tugsgul },
+      })
+      .sort({ ognoo: 1, createdAt: 1 })
+      .lean(),
+    oroltsuulakhSukh
+      ? sukhBoditGuilgeeAvya(ctx.kholbolt, ctx.baiguullagiinId, ctx.barilgiinId, tugsgul)
+      : Promise.resolve([]),
+  ]);
 
   const allEntries = [...manualRows, ...sukhRows].sort(
     (a, b) => new Date(a.ognoo).getTime() - new Date(b.ognoo).getTime(),
   );
 
-  // Данс тус бүрийн эхний, хугацааны, эцсийн дүн (net = debet - kredit)
   const accStats = {};
   for (const [code, meta] of Object.entries(SANKHUU_DANSUUD)) {
     accStats[code] = {
@@ -285,84 +531,6 @@ exports.sankhuuTailan = asyncHandler(async (req, res) => {
     etssiinNet: a.etssiinNet,
   }));
 
-  // Helper: дансны эцсийн болон хугацааны дүн
-  const endBal = (code) => accStats[code]?.etssiinNet || 0; // Дт эерэг, Кт сөрөг
-  const periodTurnover = (code) =>
-    (accStats[code]?.guilgeeKredit || 0) - (accStats[code]?.guilgeeDebet || 0); // орлогод эерэг
-  const periodExp = (code) =>
-    (accStats[code]?.guilgeeDebet || 0) - (accStats[code]?.guilgeeKredit || 0); // зардалд эерэг
-
-  // 1. ОРЛОГЫН ДЭЛГЭРЭНГҮЙ ТАЙЛАН (ОДТ-2)
-  const borluulaltOrlogo = Math.max(0, periodTurnover("4010"));
-  const tsalinZardal = Math.max(0, periodExp("5110"));
-  const ndshZardal = Math.max(0, periodExp("5120"));
-  const uilAjillagaaZardal = Math.max(0, periodExp("5010"));
-  const niitZardal = uilAjillagaaZardal + tsalinZardal + ndshZardal;
-  const tatvariinUmnukhAshig = borluulaltOrlogo - niitZardal;
-  const orlogiinTatvar = Math.max(0, periodExp("5210"));
-  const tseverAshig = tatvariinUmnukhAshig - orlogiinTatvar;
-
-  // 2. САНХҮҮ БАЙДЛЫН ТАЙЛАН (СБТ-1 / Баланс)
-  const kass = endBal("1010");
-  const khariltsakh = endBal("1020");
-  const mungunKhurungu = kass + khariltsakh;
-  const dansniiAvlaga = endBal("1210");
-  const khasagdakhNoat = endBal("1220");
-  const ergeltiinKhurungu = mungunKhurungu + dansniiAvlaga + khasagdakhNoat;
-  const undsenKhurungu = endBal("1510");
-  const niitKhurungu = ergeltiinKhurungu + undsenKhurungu;
-
-  const dansniiUglug = -endBal("2010");
-  const tsalinUglug = -endBal("2110");
-  const noatUglug = -endBal("2210");
-  const ndshUglug = -endBal("2220");
-  const hhoatUglug = -endBal("2230");
-  const boginoUglug = dansniiUglug + tsalinUglug + noatUglug + ndshUglug + hhoatUglug;
-  const urtUglug = -endBal("2510");
-  const niitUrTulbur = boginoUglug + urtUglug;
-
-  const khuviNiiluulsenUmch = -endBal("3010");
-  const khurimtlagdsanAshig =
-    -endBal("3410") +
-    ((-endBal("4010")) - (endBal("5010") + endBal("5110") + endBal("5120") + endBal("5210")));
-  const niitUmch = khuviNiiluulsenUmch + khurimtlagdsanAshig;
-  const niitUrUmch = niitUrTulbur + niitUmch;
-
-  // 3. МӨНГӨН ГҮЙЛГЭЭНИЙ ТАЙЛАН (МГТ-3)
-  let undsenOrlogo = 0;
-  let undsenZarlaga = 0;
-  let khurunguOruulalt = 0;
-  let sankhuugiinUil = 0;
-  for (const entry of rangeJournal) {
-    let cashDelta = 0;
-    const otherAccounts = [];
-    for (const m of entry.mur || []) {
-      if (m.dans === "1010" || m.dans === "1020") {
-        cashDelta += Number(m.debet || 0) - Number(m.kredit || 0);
-      } else {
-        otherAccounts.push(m.dans);
-      }
-    }
-    if (cashDelta === 0) continue;
-    if (otherAccounts.some((c) => c === "1510")) {
-      khurunguOruulalt += cashDelta;
-    } else if (otherAccounts.some((c) => c === "2510" || c === "3010" || c === "3410")) {
-      sankhuugiinUil += cashDelta;
-    } else {
-      if (cashDelta > 0) undsenOrlogo += cashDelta;
-      else undsenZarlaga += Math.abs(cashDelta);
-    }
-  }
-  const ekhniiMungu = (accStats["1010"]?.ekhniiNet || 0) + (accStats["1020"]?.ekhniiNet || 0);
-  const tseverMungunGuilgee = undsenOrlogo - undsenZarlaga + khurunguOruulalt + sankhuugiinUil;
-  const etssiinMungu = ekhniiMungu + tseverMungunGuilgee;
-
-  // 4. ӨМЧИЙН ӨӨРЧЛӨЛТИЙН ТАЙЛАН (ӨӨТ-4)
-  const ekhniiUmch = -(accStats["3010"]?.ekhniiNet || 0) - (accStats["3410"]?.ekhniiNet || 0);
-  const khugatsaaniiNemeltUmch =
-    (accStats["3010"]?.guilgeeKredit || 0) - (accStats["3010"]?.guilgeeDebet || 0);
-
-  // Авлагын нэхэмжлэл ба Өглөгийн баримтууд (manual journal-аас)
   const paidMap = new Map();
   for (const r of manualRows) {
     if (r.ekhBarimtId) {
@@ -383,72 +551,27 @@ exports.sankhuuTailan = asyncHandler(async (req, res) => {
       return { ...r, tulsun, uldegdel: Math.max(0, r.niitDun - tulsun) };
     });
 
+  const barilgaNer =
+    baiguullaga?.barilguud?.find((b) => String(b._id) === ctx.barilgiinId)?.ner || "";
+
   res.json({
     success: true,
+    baiguullaga: {
+      ner: baiguullaga?.ner || "",
+      register: baiguullaga?.register || "",
+      barilgaNer,
+    },
     dansuud: SANKHUU_DANSUUD,
     dansniiTovchoo,
     journal: rangeJournal.slice().reverse(),
     neeltteiAvlaga,
     neeltteiUglug,
-    tailan4: {
-      sankhuuBaidal: {
-        kass,
-        khariltsakh,
-        mungunKhurungu,
-        dansniiAvlaga,
-        khasagdakhNoat,
-        ergeltiinKhurungu,
-        undsenKhurungu,
-        niitKhurungu,
-        dansniiUglug,
-        tsalinUglug,
-        noatUglug,
-        ndshUglug,
-        hhoatUglug,
-        boginoUglug,
-        urtUglug,
-        niitUrTulbur,
-        khuviNiiluulsenUmch,
-        khurimtlagdsanAshig,
-        niitUmch,
-        niitUrUmch,
-        tentsuuEsekh: Math.abs(niitKhurungu - niitUrUmch) < 1,
-      },
-      orlogoDelgerengui: {
-        borluulaltOrlogo,
-        uilAjillagaaZardal,
-        tsalinZardal,
-        ndshZardal,
-        niitZardal,
-        tatvariinUmnukhAshig,
-        orlogiinTatvar,
-        tseverAshig,
-      },
-      mungunGuilgee: {
-        undsenOrlogo,
-        undsenZarlaga,
-        undsenTsever: undsenOrlogo - undsenZarlaga,
-        khurunguOruulalt,
-        sankhuugiinUil,
-        tseverMungunGuilgee,
-        ekhniiMungu,
-        etssiinMungu,
-      },
-      umchiinUurchlult: {
-        ekhniiKhuviUmch: -(accStats["3010"]?.ekhniiNet || 0),
-        ekhniiKhurimtlagdsan: -(accStats["3410"]?.ekhniiNet || 0),
-        ekhniiNiitUmch: ekhniiUmch,
-        khugatsaaniiNemeltUmch,
-        tseverAshig,
-        etssiinNiitUmch: ekhniiUmch + khugatsaaniiNemeltUmch + tseverAshig,
-      },
-    },
+    tailan4: buildTailan4(accStats, rangeJournal),
   });
 });
 
 /**
  * POST /sankhuu/journal
- * Давхар бичилтийн гүйлгээ бүртгэх
  */
 exports.sankhuuJournalNemekh = asyncHandler(async (req, res) => {
   const ctx = await ajiltanShalgakh(req, res);
@@ -463,6 +586,7 @@ exports.sankhuuJournalNemekh = asyncHandler(async (req, res) => {
     noatGorim = "outside",
     niitDun,
     mungunDans = "1020",
+    zardalDans = "5020",
     ekhBarimtId,
     mur: customMur,
   } = req.body || {};
@@ -480,12 +604,14 @@ exports.sankhuuJournalNemekh = asyncHandler(async (req, res) => {
   let mur = [];
 
   if (turul === "manual" && Array.isArray(customMur) && customMur.length >= 2) {
-    mur = customMur.map((m) => ({
-      dans: String(m.dans),
-      ner: dansNer(String(m.dans)),
-      debet: Number(m.debet || 0),
-      kredit: Number(m.kredit || 0),
-    }));
+    mur = customMur
+      .filter((m) => m.dans && (Number(m.debet || 0) > 0 || Number(m.kredit || 0) > 0))
+      .map((m) => ({
+        dans: String(m.dans),
+        ner: dansNer(String(m.dans)),
+        debet: Number(m.debet || 0),
+        kredit: Number(m.kredit || 0),
+      }));
   } else if (turul === "sale" || turul === "invoice") {
     const dtDans = turul === "sale" ? mungunDans : "1210";
     mur.push({ dans: dtDans, ner: dansNer(dtDans), debet: gross, kredit: 0 });
@@ -493,7 +619,7 @@ exports.sankhuuJournalNemekh = asyncHandler(async (req, res) => {
     if (tax > 0) mur.push({ dans: "2210", ner: dansNer("2210"), debet: 0, kredit: tax });
   } else if (turul === "expense" || turul === "bill") {
     const ktDans = turul === "expense" ? mungunDans : "2010";
-    mur.push({ dans: "5010", ner: dansNer("5010"), debet: gross - tax, kredit: 0 });
+    mur.push({ dans: zardalDans, ner: dansNer(zardalDans), debet: gross - tax, kredit: 0 });
     if (tax > 0) mur.push({ dans: "1220", ner: dansNer("1220"), debet: tax, kredit: 0 });
     mur.push({ dans: ktDans, ner: dansNer(ktDans), debet: 0, kredit: gross });
   } else if (turul === "opening") {
@@ -516,6 +642,9 @@ exports.sankhuuJournalNemekh = asyncHandler(async (req, res) => {
     return aldaa(res, 400, "Гүйлгээний төрөл буруу байна");
   }
 
+  if (mur.length < 2) {
+    return aldaa(res, 400, "Дор хаяж 2 мөр давхар бичилт оруулна уу");
+  }
   const totalDt = mur.reduce((s, m) => s + Number(m.debet || 0), 0);
   const totalKt = mur.reduce((s, m) => s + Number(m.kredit || 0), 0);
   if (Math.abs(totalDt - totalKt) > 0.01) {
@@ -554,9 +683,6 @@ exports.sankhuuJournalUstgakh = asyncHandler(async (req, res) => {
   res.json({ success: true });
 });
 
-/**
- * Цалингийн нэг мөрийн татвар, НДШ тооцоолол
- */
 function tsalinMurBodokh(row, tokhirgoo = {}) {
   const ndshAjiltanKhuvi = Number(tokhirgoo.ndshAjiltanKhuvi ?? 11.5);
   const ndshAjilOlgogchKhuvi = Number(tokhirgoo.ndshAjilOlgogchKhuvi ?? 12.5);
@@ -637,9 +763,6 @@ function niitTsalinNegtgel(mur) {
   );
 }
 
-/**
- * POST /sankhuu/tsalin/avya
- */
 exports.tsalinAvya = asyncHandler(async (req, res) => {
   const ctx = await ajiltanShalgakh(req, res);
   if (!ctx) return;
@@ -654,7 +777,6 @@ exports.tsalinAvya = asyncHandler(async (req, res) => {
     .lean();
 
   if (!doc) {
-    // Байгууллагын ажилчдаас урьдчилан бэлдэнэ
     const ajilchid = await Ajiltan(db.erunkhiiKholbolt)
       .find({
         baiguullagiinId: ctx.baiguullagiinId,
@@ -696,9 +818,6 @@ exports.tsalinAvya = asyncHandler(async (req, res) => {
   res.json({ success: true, result: doc });
 });
 
-/**
- * POST /sankhuu/tsalin/khadgalakh
- */
 exports.tsalinKhadgalakh = asyncHandler(async (req, res) => {
   const ctx = await ajiltanShalgakh(req, res);
   if (!ctx) return;
@@ -734,10 +853,6 @@ exports.tsalinKhadgalakh = asyncHandler(async (req, res) => {
   res.json({ success: true, result: doc });
 });
 
-/**
- * POST /sankhuu/tsalin/batlakh
- * Цалин баталгаажуулж, Ерөнхий журналд давхар бичилт үүсгэнэ
- */
 exports.tsalinBatlakh = asyncHandler(async (req, res) => {
   const ctx = await ajiltanShalgakh(req, res);
   if (!ctx) return;
@@ -801,10 +916,6 @@ exports.tsalinBatlakh = asyncHandler(async (req, res) => {
   res.json({ success: true, result: doc });
 });
 
-/**
- * POST /sankhuu/ndsh/tailan
- * НД-7 (байгууллагын сан бүрээр) болон НД-8 (даатгуулагч бүрээр)
- */
 exports.ndshTailan = asyncHandler(async (req, res) => {
   const ctx = await ajiltanShalgakh(req, res);
   if (!ctx) return;
@@ -823,7 +934,6 @@ exports.ndshTailan = asyncHandler(async (req, res) => {
   const ajiltanNdsh = mur.reduce((s, r) => s + (r.ndshAjiltan || 0), 0);
   const baiguullagaNdsh = mur.reduce((s, r) => s + (r.ndshAjilOlgogch || 0), 0);
 
-  // НД-7 сангийн задрал (жишиг хувь: Тэтгэвэр 8.5/8.5, Тэтгэмж 1.0/1.0, ҮОМШӨ 0/1.0, Ажилгүйдэл 0.5/0.5, ЭМД 1.5/1.5)
   const nd7 = [
     { san: "Тэтгэврийн даатгал", ajilOlgogchKhuvi: 8.5, ajiltanKhuvi: 8.5 },
     { san: "Тэтгэмжийн даатгал", ajilOlgogchKhuvi: 1.0, ajiltanKhuvi: 1.0 },
@@ -870,10 +980,6 @@ exports.ndshTailan = asyncHandler(async (req, res) => {
   });
 });
 
-/**
- * POST /sankhuu/hhoat/tailan
- * ХХОАТ-ын тайлан (ТТ-11 маягт)
- */
 exports.hhoatTailan = asyncHandler(async (req, res) => {
   const ctx = await ajiltanShalgakh(req, res);
   if (!ctx) return;
