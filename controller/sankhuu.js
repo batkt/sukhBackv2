@@ -115,15 +115,23 @@ async function sukhBoditGuilgeeAvya(kholbolt, baiguullagiinId, barilgiinId, tugs
 
   const gerees = await Geree(kholbolt, true)
     .find({ baiguullagiinId, barilgiinId: { $in: allBarilgaIds } })
-    .select("_id toot")
+    .select("_id toot tuluv")
     .lean();
+  const isCancelledContract = (tuluv) => {
+    const s = String(tuluv || "").trim().toLowerCase();
+    return s === "цуцалсан" || s === "tsutlsasan" || s === "цуцлагдсан";
+  };
+  const activeGerees = gerees.filter((g) => !isCancelledContract(g.tuluv));
+  const cancelledGereeIds = new Set(
+    gerees.filter((g) => isCancelledContract(g.tuluv)).map((g) => String(g._id)),
+  );
   const allGereeIds = Array.from(
     new Set([
-      ...gerees.map((g) => String(g._id)),
-      ...gerees.map((g) => toId(g._id)).filter(Boolean),
+      ...activeGerees.map((g) => String(g._id)),
+      ...activeGerees.map((g) => toId(g._id)).filter(Boolean),
     ]),
   );
-  const tootMap = new Map(gerees.map((g) => [String(g._id), g.toot || ""]));
+  const tootMap = new Map(activeGerees.map((g) => [String(g._id), g.toot || ""]));
 
   const [avlaguud, zarlaguud] = await Promise.all([
     GuilgeeAvlaguud(kholbolt)
@@ -132,7 +140,7 @@ async function sukhBoditGuilgeeAvya(kholbolt, baiguullagiinId, barilgiinId, tugs
         $or: [{ barilgiinId: { $in: allBarilgaIds } }, { gereeniiId: { $in: allGereeIds } }],
         ognoo: { $lte: tugsgul },
       })
-      .select("ognoo dun tulsunDun turul source tailbar gereeniiId")
+      .select("ognoo dun tulsunDun turul source tailbar gereeniiId tuluv ustgasan")
       .lean(),
     ShilenDansZarlaga(kholbolt)
       .find({
@@ -147,10 +155,16 @@ async function sukhBoditGuilgeeAvya(kholbolt, baiguullagiinId, barilgiinId, tugs
 
   const rows = [];
   for (const g of avlaguud) {
+    if (g.ustgasan === true || isCancelledContract(g.tuluv)) continue;
+    const gid = String(g.gereeniiId || "").trim();
+    if (gid && cancelledGereeIds.has(gid)) continue;
+
     const dun = Number(g.dun || 0);
+    const tulsunDun = Number(g.tulsunDun || 0);
     const isDiscount = g.turul === "Хөнгөлөлт" || g.source === "khungulult";
-    const toot = tootMap.get(String(g.gereeniiId || "")) || "";
+    const toot = tootMap.get(gid) || "";
     const party = toot ? `${toot} тоот` : "Оршин суугч";
+
     if (dun > 0) {
       rows.push({
         _id: `sukh-inv-${g._id}`,
@@ -167,8 +181,25 @@ async function sukhBoditGuilgeeAvya(kholbolt, baiguullagiinId, barilgiinId, tugs
           { dans: "4010", ner: SANKHUU_DANSUUD["4010"].ner, debet: 0, kredit: dun },
         ],
       });
-    } else if (dun < 0 && !isDiscount) {
-      const paid = Math.abs(dun);
+    } else if (dun < 0 && isDiscount) {
+      const disc = Math.abs(dun);
+      rows.push({
+        _id: `sukh-disc-${g._id}`,
+        ognoo: g.ognoo,
+        barimtDugaar: `ХӨН-${String(g._id).slice(-5).toUpperCase()}`,
+        turul: "discount",
+        khariltsagch: party,
+        tailbar: g.tailbar || "Хөнгөлөлт",
+        noatGorim: "outside",
+        niitDun: disc,
+        ekhUusver: "sukh",
+        mur: [
+          { dans: "4010", ner: SANKHUU_DANSUUD["4010"].ner, debet: disc, kredit: 0 },
+          { dans: "1210", ner: SANKHUU_DANSUUD["1210"].ner, debet: 0, kredit: disc },
+        ],
+      });
+    } else if (dun < 0 || (dun === 0 && tulsunDun > 0)) {
+      const paid = dun < 0 ? Math.abs(dun) : tulsunDun;
       rows.push({
         _id: `sukh-pay-${g._id}`,
         ognoo: g.ognoo,
