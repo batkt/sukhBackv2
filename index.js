@@ -787,8 +787,11 @@ if (
 
         if (db.kholboltuud && db.kholboltuud.length > 0) {
           for (const kholbolt of db.kholboltuud) {
+            // db.kholboltuud-д үндсэн бааз (`undsenBaaz`, baiguullagiinId-гүй) ч
+            // орсон байдаг — байгууллагагүй тул минут тутам baiguullagiinId: undefined
+            // гэсэн дэмий query (банкны хуулга + тулалт) хийхгүй.
+            if (!kholbolt?.baiguullagiinId) continue;
             try {
-              console.log(`🔄 [CRON] Fetching statements for tenant: ${kholbolt.baiguullagiinId}`);
 
               // Mock request and response objects
               const req = {

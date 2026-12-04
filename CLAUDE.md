@@ -21,7 +21,7 @@ npm run invoices      # node scripts/invoice-stress.js
 npm run payments      # node scripts/qpay-payment-test.js
 ```
 
-Several of the `test`/`e2e`/stress scripts under `scripts/` exercise real flows (invoicing, QPay payments) — read them before running; do not invoke scripts that hit real payment/SMS/ebarimt endpoints unless you are certain they're pointed at a non-production target. `tests/unit` holds actual unit tests, if any.
+Several of the `test`/`e2e`/stress scripts under `scripts/` exercise real flows (invoicing, QPay payments) — read them before running; do not invoke scripts that hit real payment/SMS/ebarimt endpoints unless you are certain they're pointed at a non-production target. `tests/unit` holds actual unit tests (`node:test`; run `node --test tests/unit/<file>.test.js` — DB/SMS/`zevbackv2` are stubbed, no external calls).
 
 ## Architecture
 
@@ -66,3 +66,4 @@ Before touching connection setup, read `zevbackv2`'s `db` module in `node_module
 
 - This repo had uncommitted local changes at the time this file was written — do not assume `git status` is clean, and do not revert/discard existing working-tree changes.
 - Do not call real QPay/ebarimt/SMS endpoints, restart PM2, or run production-affecting scripts without explicit approval.
+- Hot path: the `*/1 * * * *` cron in `index.js` runs `cgw.bankniiKhuulgaTatajKhadgalya` + `tulbur.tulultTaniya` for every tenant each minute, and `tulultTaniya` re-reads every still-unlinked bank transaction on each run. Keep it batched per account (no per-transaction queries / per-transaction logging); covered by `tests/unit/tulultTaniya.test.js`.

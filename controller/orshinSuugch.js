@@ -43,6 +43,7 @@ const {
   undsenEesKhayagAvya,
   gishuuniiKhariuBelgeye,
 } = require("../utils/gerBuliinGishuun");
+const { avtomatGereeUusgekhEsekh } = require("../utils/avtomatGeree");
 
 /**
  * Top-level orshinSuugch.horoo field is String.
@@ -2389,30 +2390,18 @@ exports.orshinSuugchNevtrey = asyncHandler(async (req, res, next) => {
             continue;
           }
 
-          // Check if geree already exists for this specific toot (user + barilgiinId + toot combination)
-          const GereeModel = Geree(tukhainBaaziinKholbolt);
-          const existingGeree = await GereeModel.findOne({
-            orshinSuugchId: orshinSuugch._id.toString(),
-            barilgiinId: tootEntry.barilgiinId,
-            toot: tootEntry.toot,
-            tuluv: { $ne: "Цуцалсан" }, // Only check active gerees
-          });
-
-          if (existingGeree) {
+          // Өөрийн (цуцалсан ч гэсэн) гэрээтэй эсвэл өөр эзэмшигчийн
+          // идэвхтэй гэрээтэй тоотод гэрээ үүсгэхгүй.
+          const bolomjtoi = await avtomatGereeUusgekhEsekh(
+            Geree(tukhainBaaziinKholbolt),
+            {
+              orshinSuugchId: orshinSuugch._id,
+              barilgiinId: tootEntry.barilgiinId,
+              toot: tootEntry.toot,
+            },
+          );
+          if (!bolomjtoi) {
             continue;
-          }
-
-          // Validate: One toot cannot have different owners
-          // Check if this toot already has an active contract with a different orshinSuugchId
-          const conflictingGeree = await GereeModel.findOne({
-            barilgiinId: tootEntry.barilgiinId,
-            toot: tootEntry.toot,
-            tuluv: "Идэвхтэй",
-            orshinSuugchId: { $ne: orshinSuugch._id.toString() },
-          });
-
-          if (conflictingGeree) {
-            continue; // Skip creating contract - toot already owned by someone else
           }
 
           // Creating new geree for toot
@@ -2492,7 +2481,7 @@ exports.orshinSuugchNevtrey = asyncHandler(async (req, res, next) => {
               baiguullagiinId: baiguullaga._id,
               baiguullagiinNer: baiguullaga.ner,
               barilgiinId: tootEntry.barilgiinId,
-              tulukhOgnoo: await getDueOgnooHelper(kholbolt, baiguullaga._id, tootEntry.barilgiinId),
+              tulukhOgnoo: await getDueOgnooHelper(tukhainBaaziinKholbolt, baiguullaga._id, tootEntry.barilgiinId),
               ashiglaltiinZardal: 0,
               niitTulbur: niitTulbur,
               toot: tootEntry.toot,
@@ -2556,168 +2545,157 @@ exports.orshinSuugchNevtrey = asyncHandler(async (req, res, next) => {
 
           if (!tukhainBaaziinKholbolt) {
           } else {
-            // Check if geree already exists for this user and toot combination
-            const GereeModel = Geree(tukhainBaaziinKholbolt);
-            const existingGeree = await GereeModel.findOne({
-              orshinSuugchId: orshinSuugch._id.toString(),
-              barilgiinId: orshinSuugch.barilgiinId,
-              toot: orshinSuugch.toot || "",
-              tuluv: { $ne: "Цуцалсан" }, // Only check active gerees
-            });
+            // Тоотгүй, өөрийн (цуцалсан ч гэсэн) гэрээтэй, эсвэл өөр
+            // эзэмшигчийн идэвхтэй гэрээтэй тоотод гэрээ үүсгэхгүй.
+            const bolomjtoi =
+              Boolean(orshinSuugch.toot) &&
+              (await avtomatGereeUusgekhEsekh(Geree(tukhainBaaziinKholbolt), {
+                orshinSuugchId: orshinSuugch._id,
+                barilgiinId: orshinSuugch.barilgiinId,
+                toot: orshinSuugch.toot,
+              }));
 
-            if (existingGeree) {
-            } else {
-              // Validate: One toot cannot have different owners
-              if (orshinSuugch.toot && orshinSuugch.barilgiinId) {
-                const conflictingGeree = await GereeModel.findOne({
-                  barilgiinId: orshinSuugch.barilgiinId,
-                  toot: orshinSuugch.toot,
+            if (bolomjtoi) {
+              const targetBarilga = baiguullaga.barilguud?.find(
+                (b) => String(b._id) === String(orshinSuugch.barilgiinId),
+              );
+
+              if (targetBarilga) {
+                // Get ashiglaltiinZardluud from barilga
+                const ashiglaltiinZardluudData =
+                  targetBarilga.tokhirgoo?.ashiglaltiinZardluud || [];
+                const liftShalgayaData =
+                  targetBarilga.tokhirgoo?.liftShalgaya;
+                const choloolugdokhDavkhar =
+                  liftShalgayaData?.choloolugdokhDavkhar || [];
+
+                const zardluudArray = ashiglaltiinZardluudData.map(
+                  (zardal) => ({
+                    ner: zardal.ner,
+                    turul: zardal.turul,
+                    zardliinTurul: zardal.zardliinTurul,
+                    tariff: zardal.tariff,
+                    tariffUsgeer: zardal.tariffUsgeer || "",
+                    tulukhDun: 0,
+                    dun: zardal.dun || 0,
+                    bodokhArga: zardal.bodokhArga || "",
+                    tseverUsDun: zardal.tseverUsDun || 0,
+                    bokhirUsDun: zardal.bokhirUsDun || 0,
+                    usKhalaasniiDun: zardal.usKhalaasniiDun || 0,
+                    tsakhilgaanUrjver: zardal.tsakhilgaanUrjver || 1,
+                    tsakhilgaanChadal: zardal.tsakhilgaanChadal || 0,
+                    tsakhilgaanDemjikh: zardal.tsakhilgaanDemjikh || 0,
+                    suuriKhuraamj: zardal.suuriKhuraamj || 0,
+                    nuatNemekhEsekh: zardal.nuatNemekhEsekh || false,
+                    ognoonuud: zardal.ognoonuud || [],
+                  }),
+                );
+
+                const niitTulbur = ashiglaltiinZardluudData.reduce(
+                  (total, zardal) => {
+                    const tariff = zardal.tariff || 0;
+                    const isLiftItem =
+                      zardal.zardliinTurul &&
+                      zardal.zardliinTurul === "Лифт";
+                    if (
+                      isLiftItem &&
+                      orshinSuugch.davkhar &&
+                      choloolugdokhDavkhar.includes(orshinSuugch.davkhar)
+                    ) {
+                      return total;
+                    }
+                    return total + tariff;
+                  },
+                  0,
+                );
+
+                const duuregNer =
+                  targetBarilga.tokhirgoo?.duuregNer ||
+                  orshinSuugch.duureg ||
+                  "";
+                // Normalize horoo to always be an object format
+                let horooData =
+                  targetBarilga.tokhirgoo?.horoo ||
+                  orshinSuugch.horoo ||
+                  {};
+                if (typeof horooData === "string") {
+                  horooData = { ner: horooData, kod: horooData };
+                } else if (!horooData || typeof horooData !== "object") {
+                  horooData = {};
+                }
+                const sohNer =
+                  targetBarilga.tokhirgoo?.sohNer || orshinSuugch.soh || "";
+
+                // Create geree (contract)
+                const contractData = {
+                  gereeniiDugaar: `ГД-${Date.now().toString().slice(-8)}`,
+                  gereeniiOgnoo: new Date(),
+                  turul: req.body.turul || "Үндсэн",
                   tuluv: "Идэвхтэй",
-                  orshinSuugchId: { $ne: orshinSuugch._id.toString() },
-                });
+                  ovog: orshinSuugch.ovog || "",
+                  ner: orshinSuugch.ner || "",
+                  register: orshinSuugch.register || "",
+                  utas: [orshinSuugch.utas],
+                  mail: orshinSuugch.mail || "",
+                  baiguullagiinId: baiguullaga._id,
+                  baiguullagiinNer: baiguullaga.ner,
+                  barilgiinId: orshinSuugch.barilgiinId,
+                  tulukhOgnoo: await getDueOgnooHelper(tukhainBaaziinKholbolt, baiguullaga._id, orshinSuugch.barilgiinId),
+                  ashiglaltiinZardal: 0,
+                  niitTulbur: niitTulbur,
+                  toot: orshinSuugch.toot || "",
+                  davkhar: orshinSuugch.davkhar || "",
+                  bairNer: targetBarilga.ner || "",
+                  sukhBairshil: `${duuregNer}, ${horooData.ner || ""}, ${sohNer}`,
+                  duureg: duuregNer,
+                  horoo: horooData,
+                  sohNer: sohNer,
+                  burtgesenAjiltan: orshinSuugch._id,
+                  orshinSuugchId: orshinSuugch._id.toString(),
+                  temdeglel: "Wallet API-аас автоматаар үүссэн гэрээ",
+                  tailbar: ashiglaltiinZardluudData
+                    .map((zardal) => zardal.tailbar)
+                    .filter((tailbar) => tailbar && tailbar.trim())
+                    .join("; "),
+                  actOgnoo: new Date(),
+                  baritsaaniiUldegdel: 0,
+                  ekhniiUldegdel: orshinSuugch.ekhniiUldegdel || 0,
+                  khonogoorBodokhEsekh: orshinSuugch.khonogoorBodokhEsekh || false,
+                  bodokhKhonog: orshinSuugch.bodokhKhonog || 0,
+                  zardluud: zardluudArray,
+                  segmentuud: [],
+                  khungulultuud: [],
+                };
 
-                if (conflictingGeree) {
-                  // Skip creating contract - toot already owned by someone else
-                } else {
-                  const targetBarilga = baiguullaga.barilguud?.find(
-                    (b) => String(b._id) === String(orshinSuugch.barilgiinId),
+                const geree = new Geree(tukhainBaaziinKholbolt)(
+                  contractData,
+                );
+                await geree.save();
+
+                // Create invoice immediately (Like Excel Import)
+                try {
+                  const {
+                    gereeNeesNekhemjlekhUusgekh,
+                  } = require("./nekhemjlekhController");
+                  await gereeNeesNekhemjlekhUusgekh(
+                    geree,
+                    baiguullaga,
+                    tukhainBaaziinKholbolt,
+                    "automataar",
+                    true,
                   );
+                } catch (invErr) { }
 
-                  if (targetBarilga) {
-                    // Get ashiglaltiinZardluud from barilga
-                    const ashiglaltiinZardluudData =
-                      targetBarilga.tokhirgoo?.ashiglaltiinZardluud || [];
-                    const liftShalgayaData =
-                      targetBarilga.tokhirgoo?.liftShalgaya;
-                    const choloolugdokhDavkhar =
-                      liftShalgayaData?.choloolugdokhDavkhar || [];
-
-                    const zardluudArray = ashiglaltiinZardluudData.map(
-                      (zardal) => ({
-                        ner: zardal.ner,
-                        turul: zardal.turul,
-                        zardliinTurul: zardal.zardliinTurul,
-                        tariff: zardal.tariff,
-                        tariffUsgeer: zardal.tariffUsgeer || "",
-                        tulukhDun: 0,
-                        dun: zardal.dun || 0,
-                        bodokhArga: zardal.bodokhArga || "",
-                        tseverUsDun: zardal.tseverUsDun || 0,
-                        bokhirUsDun: zardal.bokhirUsDun || 0,
-                        usKhalaasniiDun: zardal.usKhalaasniiDun || 0,
-                        tsakhilgaanUrjver: zardal.tsakhilgaanUrjver || 1,
-                        tsakhilgaanChadal: zardal.tsakhilgaanChadal || 0,
-                        tsakhilgaanDemjikh: zardal.tsakhilgaanDemjikh || 0,
-                        suuriKhuraamj: zardal.suuriKhuraamj || 0,
-                        nuatNemekhEsekh: zardal.nuatNemekhEsekh || false,
-                        ognoonuud: zardal.ognoonuud || [],
-                      }),
-                    );
-
-                    const niitTulbur = ashiglaltiinZardluudData.reduce(
-                      (total, zardal) => {
-                        const tariff = zardal.tariff || 0;
-                        const isLiftItem =
-                          zardal.zardliinTurul &&
-                          zardal.zardliinTurul === "Лифт";
-                        if (
-                          isLiftItem &&
-                          orshinSuugch.davkhar &&
-                          choloolugdokhDavkhar.includes(orshinSuugch.davkhar)
-                        ) {
-                          return total;
-                        }
-                        return total + tariff;
-                      },
-                      0,
-                    );
-
-                    const duuregNer =
-                      targetBarilga.tokhirgoo?.duuregNer ||
-                      orshinSuugch.duureg ||
-                      "";
-                    // Normalize horoo to always be an object format
-                    let horooData =
-                      targetBarilga.tokhirgoo?.horoo ||
-                      orshinSuugch.horoo ||
-                      {};
-                    if (typeof horooData === "string") {
-                      horooData = { ner: horooData, kod: horooData };
-                    } else if (!horooData || typeof horooData !== "object") {
-                      horooData = {};
-                    }
-                    const sohNer =
-                      targetBarilga.tokhirgoo?.sohNer || orshinSuugch.soh || "";
-
-                    // Create geree (contract)
-                    const contractData = {
-                      gereeniiDugaar: `ГД-${Date.now().toString().slice(-8)}`,
-                      gereeniiOgnoo: new Date(),
-                      turul: req.body.turul || "Үндсэн",
-                      tuluv: "Идэвхтэй",
-                      ovog: orshinSuugch.ovog || "",
-                      ner: orshinSuugch.ner || "",
-                      register: orshinSuugch.register || "",
-                      utas: [orshinSuugch.utas],
-                      mail: orshinSuugch.mail || "",
-                      baiguullagiinId: baiguullaga._id,
-                      baiguullagiinNer: baiguullaga.ner,
-                      barilgiinId: orshinSuugch.barilgiinId,
-                      tulukhOgnoo: await getDueOgnooHelper(kholbolt, baiguullaga._id, orshinSuugch.barilgiinId),
-                      ashiglaltiinZardal: 0,
-                      niitTulbur: niitTulbur,
-                      toot: orshinSuugch.toot || "",
-                      davkhar: orshinSuugch.davkhar || "",
-                      bairNer: targetBarilga.ner || "",
-                      sukhBairshil: `${duuregNer}, ${horooData.ner || ""}, ${sohNer}`,
-                      duureg: duuregNer,
-                      horoo: horooData,
-                      sohNer: sohNer,
-                      burtgesenAjiltan: orshinSuugch._id,
-                      orshinSuugchId: orshinSuugch._id.toString(),
-                      temdeglel: "Wallet API-аас автоматаар үүссэн гэрээ",
-                      tailbar: tailbarFromZardluud || "",
-                      actOgnoo: new Date(),
-                      baritsaaniiUldegdel: 0,
-                      ekhniiUldegdel: orshinSuugch.ekhniiUldegdel || 0,
-                      khonogoorBodokhEsekh: orshinSuugch.khonogoorBodokhEsekh || false,
-                      bodokhKhonog: orshinSuugch.bodokhKhonog || 0,
-                      zardluud: zardluudArray,
-                      segmentuud: [],
-                      khungulultuud: [],
-                    };
-
-                    const geree = new Geree(tukhainBaaziinKholbolt)(
-                      contractData,
-                    );
-                    await geree.save();
-
-                    // Create invoice immediately (Like Excel Import)
-                    try {
-                      const {
-                        gereeNeesNekhemjlekhUusgekh,
-                      } = require("./nekhemjlekhController");
-                      await gereeNeesNekhemjlekhUusgekh(
-                        geree,
-                        baiguullaga,
-                        tukhainBaaziinKholbolt,
-                        "automataar",
-                        true,
-                      );
-                    } catch (invErr) { }
-
-                    // Update davkhar with toot if provided
-                    if (orshinSuugch.toot && orshinSuugch.davkhar) {
-                      await exports.updateDavkharWithToot(
-                        baiguullaga,
-                        orshinSuugch.barilgiinId,
-                        orshinSuugch.davkhar,
-                        orshinSuugch.toot,
-                        tukhainBaaziinKholbolt,
-                        orshinSuugch.orts || req.body.orts || "1",
-                      );
-                    }
-                  }
+                // Update davkhar with toot if provided
+                if (orshinSuugch.toot && orshinSuugch.davkhar) {
+                  await exports.updateDavkharWithToot(
+                    baiguullaga,
+                    orshinSuugch.barilgiinId,
+                    orshinSuugch.davkhar,
+                    orshinSuugch.toot,
+                    tukhainBaaziinKholbolt,
+                    orshinSuugch.orts || req.body.orts || "1",
+                  );
                 }
               }
             }
@@ -3253,15 +3231,17 @@ exports.walletBurtgey = asyncHandler(async (req, res, next) => {
             continue;
           }
 
-          const GereeModel = Geree(tukhainBaaziinKholbolt);
-          const existingGeree = await GereeModel.findOne({
-            orshinSuugchId: orshinSuugch._id.toString(),
-            barilgiinId: tootEntry.barilgiinId,
-            toot: tootEntry.toot,
-            tuluv: { $ne: "Цуцалсан" }, // Only check active gerees
-          });
-
-          if (existingGeree) {
+          // Өөрийн (цуцалсан ч гэсэн) гэрээтэй эсвэл өөр эзэмшигчийн
+          // идэвхтэй гэрээтэй тоотод гэрээ үүсгэхгүй.
+          const bolomjtoi = await avtomatGereeUusgekhEsekh(
+            Geree(tukhainBaaziinKholbolt),
+            {
+              orshinSuugchId: orshinSuugch._id,
+              barilgiinId: tootEntry.barilgiinId,
+              toot: tootEntry.toot,
+            },
+          );
+          if (!bolomjtoi) {
             continue;
           }
 
@@ -3341,7 +3321,7 @@ exports.walletBurtgey = asyncHandler(async (req, res, next) => {
               baiguullagiinId: baiguullaga._id,
               baiguullagiinNer: baiguullaga.ner,
               barilgiinId: tootEntry.barilgiinId,
-              tulukhOgnoo: await getDueOgnooHelper(kholbolt, baiguullaga._id, tootEntry.barilgiinId),
+              tulukhOgnoo: await getDueOgnooHelper(tukhainBaaziinKholbolt, baiguullaga._id, tootEntry.barilgiinId),
               ashiglaltiinZardal: 0,
               niitTulbur: niitTulbur,
               toot: tootEntry.toot,
@@ -3403,17 +3383,19 @@ exports.walletBurtgey = asyncHandler(async (req, res, next) => {
 
           if (!tukhainBaaziinKholbolt) {
           } else {
-            // Check if geree already exists for this user and toot combination
-            const GereeModel = Geree(tukhainBaaziinKholbolt);
-            const existingGeree = await GereeModel.findOne({
-              orshinSuugchId: orshinSuugch._id.toString(),
-              barilgiinId: orshinSuugch.barilgiinId,
-              toot: orshinSuugch.toot || "",
-              tuluv: { $ne: "Цуцалсан" }, // Only check active gerees
-            });
+            // Өөрийн (цуцалсан ч гэсэн) гэрээтэй эсвэл өөр эзэмшигчийн
+            // идэвхтэй гэрээтэй тоотод гэрээ үүсгэхгүй.
+            const bolomjtoi = await avtomatGereeUusgekhEsekh(
+              Geree(tukhainBaaziinKholbolt),
+              {
+                orshinSuugchId: orshinSuugch._id,
+                barilgiinId: orshinSuugch.barilgiinId,
+                toot: orshinSuugch.toot,
+              },
+            );
 
-            if (existingGeree) {
-              // Geree already exists, skip
+            if (!bolomjtoi) {
+              // Гэрээ үүсгэхгүй
             } else {
               const targetBarilga = baiguullaga.barilguud?.find(
                 (b) => String(b._id) === String(orshinSuugch.barilgiinId),
@@ -3495,7 +3477,7 @@ exports.walletBurtgey = asyncHandler(async (req, res, next) => {
                   baiguullagiinId: baiguullaga._id,
                   baiguullagiinNer: baiguullaga.ner,
                   barilgiinId: orshinSuugch.barilgiinId,
-                  tulukhOgnoo: await getDueOgnooHelper(kholbolt, baiguullaga._id, orshinSuugch.barilgiinId),
+                  tulukhOgnoo: await getDueOgnooHelper(tukhainBaaziinKholbolt, baiguullaga._id, orshinSuugch.barilgiinId),
                   ashiglaltiinZardal: 0,
                   niitTulbur: niitTulbur,
                   toot: orshinSuugch.toot || "",

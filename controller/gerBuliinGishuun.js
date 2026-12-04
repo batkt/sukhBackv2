@@ -328,6 +328,9 @@ exports.gishuunDakhinIlgeeye = asyncHandler(async (req, res, next) => {
     });
     if (!urilga) throw new aldaa("Хүлээгдэж буй урилга олдсонгүй!");
 
+    const kholbolt = kholboltAvya(undsen.baiguullagiinId);
+    if (!kholbolt) throw new aldaa("Байгууллагын холболт олдсонгүй!");
+
     const kodDoc = await kodIlgeeye(utas, undsen, kholbolt);
     urilga.code = String(kodDoc.code);
     await urilga.save();

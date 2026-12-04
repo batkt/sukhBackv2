@@ -76,6 +76,20 @@ function utasOlgokh(desc) {
   return m ? m[0] : null;
 }
 
+// tulultTaniya-д хэрэглэгддэг bankniiGuilgee-ийн талбарууд (бүтэн баримт татахгүй)
+const TULULT_GUILGEENII_TALBARUUD =
+  "_id bank description TxAddInf tranDesc txnDesc amount drOrCr tranAmount Amt income postDate tranDate TxDt txnDate";
+
+// Банкны гүйлгээний орлогын дүн (зарлага бол 0)
+function orjSanDun(guilgee) {
+  if (guilgee.bank === "khanbank") return guilgee.amount;
+  if (guilgee.bank === "golomt") return guilgee.drOrCr === "Debit" ? 0 : guilgee.tranAmount;
+  if (guilgee.bank === "tdb") return guilgee.Amt;
+  if (guilgee.bank === "bogd") return guilgee.amount;
+  if (guilgee.bank === "trans") return guilgee.income > 0 ? guilgee.income : 0;
+  return 0;
+}
+
 const tulultTaniya = asyncHandler(async (req, res, next) => {
   try {
     const tukhainBaaziinKholbolt = req.body.tukhainBaaziinKholbolt;
@@ -89,8 +103,8 @@ const tulultTaniya = asyncHandler(async (req, res, next) => {
       baiguullagiinId: req.body.baiguullagiinId,
     }).lean();
 
-    console.log(`🚀 [ТУЛАЛТ] эхэлж байна — baiguullagiinId=${req.body.baiguullagiinId}`);
     var tulultBolsonToo = 0;
+    const GuilgeeAvlaguudModel = require("../models/guilgeeAvlaguud");
 
     if (dansnuud?.length > 0) {
       for (const dans of dansnuud) {
@@ -105,34 +119,68 @@ const tulultTaniya = asyncHandler(async (req, res, next) => {
           ],
         };
         if (dans.barilgiinId) match.barilgiinId = dans.barilgiinId;
-        var guilgeenuud = await BankniiGuilgee(tukhainBaaziinKholbolt, false).find(match).lean();
-        console.log(`🔍 [ТУЛАЛТ] ${dans.bank} ${dans.dugaar}: ${guilgeenuud.length} боловсруулах гүйлгээ`);
-        const GuilgeeAvlaguudModel = require("../models/guilgeeAvlaguud");
+        // Энэ функц cron-оор МИНУТ ТУТАМ, байгууллага бүрээр ажилладаг бөгөөд
+        // холбогдоогүй (тааруулж чадаагүй) гүйлгээ бүрийг дахин уншдаг. Тиймээс
+        // зөвхөн хэрэгтэй талбаруудыг авч, гүйлгээ бүрт тусдаа query хийхийн
+        // оронд дансаар нэг удаа (batch) уншина.
+        var guilgeenuud = await BankniiGuilgee(tukhainBaaziinKholbolt, false)
+          .find(match)
+          .select(TULULT_GUILGEENII_TALBARUUD)
+          .lean();
 
+        // 1) Тоот, дүн нь танигдах гүйлгээнүүдийг шүүнэ (DB-гүй, хямд)
+        const tanigdsan = [];
         for (const guilgee of guilgeenuud) {
+          const desc = guilgee.description || guilgee.TxAddInf || guilgee.tranDesc || guilgee.txnDesc || "";
+          const toot = tootOlgokh(desc);
+          if (!toot) continue;
+          const dun = orjSanDun(guilgee);
+          if (!dun || dun <= 0) continue;
+          tanigdsan.push({ guilgee, desc, toot, tootStr: String(Number(toot)), dun });
+        }
+        if (tanigdsan.length === 0) continue;
+
+        // 2) Аль хэдийн журналд бүртгэгдсэнийг НЭГ query-гээр (өмнө нь гүйлгээ бүрт findOne)
+        const burtgegdsen = new Map();
+        const burtgeliinMuruud = await GuilgeeAvlaguudModel(tukhainBaaziinKholbolt)
+          .find({
+            bankniiGuilgeeId: { $in: tanigdsan.map((t) => String(t.guilgee._id)) },
+            baiguullagiinId: dans.baiguullagiinId,
+          })
+          .select("_id bankniiGuilgeeId gereeniiId")
+          .lean()
+          .catch(() => []);
+        for (const mur of burtgeliinMuruud) {
+          if (!burtgegdsen.has(mur.bankniiGuilgeeId)) burtgegdsen.set(mur.bankniiGuilgeeId, mur);
+        }
+
+        // 3) Тохирох гэрээнүүдийг бүх тоотоор НЭГ query-гээр (өмнө нь гүйлгээ бүрт find)
+        const shineGuilgeenuud = tanigdsan.filter((t) => !burtgegdsen.has(String(t.guilgee._id)));
+        let dansniiGereenuud = [];
+        if (shineGuilgeenuud.length > 0) {
+          const tootuud = new Set();
+          shineGuilgeenuud.forEach((t) => {
+            tootuud.add(t.toot);
+            tootuud.add(t.tootStr);
+          });
+          var gereeMatch = {
+            baiguullagiinId: dans.baiguullagiinId,
+            toot: { $in: [...tootuud] },
+            tuluv: { $nin: ["Цуцалсан", "Дууссан"] },
+          };
+          if (dans.barilgiinId) gereeMatch.barilgiinId = dans.barilgiinId;
+          dansniiGereenuud = await Geree(tukhainBaaziinKholbolt, false)
+            .find(gereeMatch)
+            .select("_id toot barilgiinId gereeniiDugaar orshinSuugchId utas updatedAt")
+            .lean();
+        }
+        console.log(
+          `🔍 [ТУЛАЛТ] ${dans.bank} ${dans.dugaar}: холбогдоогүй ${guilgeenuud.length}, тоот танигдсан ${tanigdsan.length}, шинэ ${shineGuilgeenuud.length}`,
+        );
+
+        for (const { guilgee, desc, toot, tootStr, dun } of tanigdsan) {
           try {
-            const desc = guilgee.description || guilgee.TxAddInf || guilgee.tranDesc || guilgee.txnDesc || "";
-            const toot = tootOlgokh(desc);
-            console.log(`  📄 id=${guilgee._id} desc="${desc.slice(0, 60)}" → тоот=${toot}`);
-            if (!toot) continue;
-
-            // Amount: must be positive incoming payment
-            let dun = 0;
-            if (guilgee.bank === "khanbank") dun = guilgee.amount;
-            else if (guilgee.bank === "golomt") {
-              if (guilgee.drOrCr === "Debit") continue;
-              dun = guilgee.tranAmount;
-            }
-            else if (guilgee.bank === "tdb") dun = guilgee.Amt;
-            else if (guilgee.bank === "bogd") dun = guilgee.amount;
-            else if (guilgee.bank === "trans") dun = guilgee.income > 0 ? guilgee.income : 0;
-            console.log(`     💰 dun=${dun}`);
-            if (!dun || dun <= 0) continue;
-
-            // Prevent duplicate first (cheap check before heavy DB queries)
-            const existing = await GuilgeeAvlaguudModel(tukhainBaaziinKholbolt)
-              .findOne({ bankniiGuilgeeId: String(guilgee._id), baiguullagiinId: dans.baiguullagiinId })
-              .lean().catch(() => null);
+            const existing = burtgegdsen.get(String(guilgee._id));
             if (existing) {
               console.log(`     ⚠️ Давхардсан — аль хэдийн бүртгэсэн: ${existing._id}`);
               await BankniiGuilgee(tukhainBaaziinKholbolt).findByIdAndUpdate(guilgee._id,
@@ -141,16 +189,10 @@ const tulultTaniya = asyncHandler(async (req, res, next) => {
               continue;
             }
 
-            // Find active contracts matching тоот (exclude terminated)
-            const tootStr = String(Number(toot));
-            var gereeMatch = {
-              baiguullagiinId: dans.baiguullagiinId,
-              $or: [{ toot: toot }, { toot: tootStr }],
-              tuluv: { $nin: ["Цуцалсан", "Дууссан"] },
-            };
-            if (dans.barilgiinId) gereeMatch.barilgiinId = dans.barilgiinId;
-            var gereenuud = await Geree(tukhainBaaziinKholbolt, false).find(gereeMatch).lean();
-            console.log(`     🏠 тоот=${toot} query=${JSON.stringify(gereeMatch)} → ${gereenuud.length} гэрээ`);
+            // Active contracts matching тоот (terminated ones excluded in the query above)
+            var gereenuud = dansniiGereenuud.filter(
+              (g) => String(g.toot) === toot || String(g.toot) === tootStr,
+            );
 
             // Narrow by phone if multiple contracts match
             const utas = utasOlgokh(desc);
@@ -161,10 +203,7 @@ const tulultTaniya = asyncHandler(async (req, res, next) => {
               if (byUtas.length > 0) gereenuud = byUtas;
             }
 
-            if (gereenuud.length === 0) {
-              console.log(`     ⚠️  тоот=${toot} — гэрээ олдсонгүй`);
-              continue;
-            }
+            if (gereenuud.length === 0) continue;
             if (gereenuud.length > 1) {
               // tiebreaker: pick the most recently updated active contract
               gereenuud.sort((a, b) => new Date(b.updatedAt || 0) - new Date(a.updatedAt || 0));

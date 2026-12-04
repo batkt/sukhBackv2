@@ -503,12 +503,6 @@ module.exports.archiveUilchluulegchKhonog =
         const baiguullaga = await Baiguullaga(db.erunkhiiKholbolt).findById(kholbolt.baiguullagiinId);
         if (!baiguullaga) continue;
         // if (!baiguullaga?.tokhirgoo?.dolooKhonogTutamArchiveEsekh) continue;
-        const archivedIds = await Uilchluulegch(
-          kholbolt,
-          false,
-          archiveName
-        ).find({}, { _id: 1 }).lean();
-        const archivedIdSet = new Set(archivedIds.map(d => String(d._id)));
         console.log("archiveBeforeDate --->:", archiveBeforeDate);
         // ТӨЛӨӨГҮЙ машиныг архивлахгүй.
         //
@@ -521,12 +515,20 @@ module.exports.archiveUilchluulegchKhonog =
         // `$not: { $gt: 0 }` нь талбар нь байхгүй, null, 0 буюу сөрөг
         // бүх тохиолдлыг хамарна — өөрөөр хэлбэл "үлдэгдэлгүй". Өртэй
         // бичлэг нь төлөгдөх хүртлээ амьд цуглуулгадаа үлдэнэ.
-        const data = await Uilchluulegch(kholbolt).find({
-          _id: { $nin: Array.from(archivedIdSet) },
+        const nerDevshigchid = await Uilchluulegch(kholbolt).find({
           "tuukh.0.tsagiinTuukh.0.garsanTsag": { $exists: true },
           "tuukh.0.tulukhDun": { $not: { $gt: 0 } },
           createdAt: { $lt: archiveBeforeDate }
         }).lean();
+        if (!nerDevshigchid.length) continue;
+        // Өмнөх ажиллагаа хуулаад устгаж амжаагүй бол давхар хуулахгүй.
+        // Өмнө нь архивын бүх _id-г (сар бүр өсдөг) татаж `$nin`-д өгдөг байсан —
+        // одоо зөвхөн нэр дэвшигчдийн _id-гаар архивт байгааг шалгана (үр дүн ижил).
+        const archivedIds = await Uilchluulegch(kholbolt, false, archiveName)
+          .find({ _id: { $in: nerDevshigchid.map((d) => d._id) } }, { _id: 1 })
+          .lean();
+        const archivedIdSet = new Set(archivedIds.map((d) => String(d._id)));
+        const data = nerDevshigchid.filter((d) => !archivedIdSet.has(String(d._id)));
         if (!data.length) continue;
         console.log(`Archiving ${data.length} docs for ${baiguullaga?.ner} (${kholbolt.baiguullagiinId})`);
         await Uilchluulegch(kholbolt, false, archiveName).insertMany(data);

@@ -162,6 +162,11 @@ guilgeeAvlaguudSchema.index({ baiguullagiinId: 1, dun: 1, ognoo: -1 });
 // gereeniiId without baiguullagiinId - the compound index above can't be used
 // efficiently for that shape, so this covers it directly.
 guilgeeAvlaguudSchema.index({ gereeniiId: 1 });
+// Төлөлтийн давхардлын шалгалт bankniiGuilgeeId-аар хайдаг: банкны тулалтын
+// cron (tulbur.tulultTaniya, минут тутам), guilgeeService.recordPayment,
+// QPay callback. Энэ индексгүй бол байгууллагын бүх журналыг гүйлгэдэг.
+// Нэр нь utils/autoIndexer.js-ийнхтэй ижил — аль хэдийн үүссэн DB-д давхардахгүй.
+guilgeeAvlaguudSchema.index({ bankniiGuilgeeId: 1 }, { name: "idx_bankniiGuilgeeId" });
 
 /**
  * Хөнгөлөлтийн нэг мөрийг (гүйлгээний түүх, нэхэмжлэхээс) устгахад
