@@ -398,10 +398,10 @@ const qpaycallbackGadaaStickerHandler = async (req, res, next) => {
             durslel && typeof durslel === "object"
               ? durslel
               : {
-                  _id: qpayObject.zogsoolUilchluulegch?.uId,
-                  mashiniiDugaar: qpayObject.zogsoolUilchluulegch?.plate_number,
-                  tulsunDun: qpayObject.zogsoolUilchluulegch?.pay_amount,
-                };
+                _id: qpayObject.zogsoolUilchluulegch?.uId,
+                mashiniiDugaar: qpayObject.zogsoolUilchluulegch?.plate_number,
+                tulsunDun: qpayObject.zogsoolUilchluulegch?.pay_amount,
+              };
           ioLive.emit(`zogsool${b}`, liveDoc);
           ioLive.emit(`parkingEntry/${b}`, { uilchluulegch: liveDoc });
           const barId = req.params.barilgiinId || qpayObject.salbariinId;
@@ -1667,9 +1667,9 @@ router.post("/qpayGargaya", tokenShalgakh, tulukhErkhShalgaya, async (req, res, 
                   const parkingQuery = req.body.zogsooliinId
                     ? { _id: req.body.zogsooliinId }
                     : {
-                        baiguullagiinId: String(req.body.baiguullagiinId),
-                        barilgiinId: String(req.body.barilgiinId),
-                      };
+                      baiguullagiinId: String(req.body.baiguullagiinId),
+                      barilgiinId: String(req.body.barilgiinId),
+                    };
                   const pDoc = await Parking(req.body.tukhainBaaziinKholbolt)
                     .findOne(parkingQuery)
                     .lean();
@@ -1678,8 +1678,8 @@ router.post("/qpayGargaya", tokenShalgakh, tulukhErkhShalgaya, async (req, res, 
                       req.body.turul === "QRGadaa" && pDoc.zogsooliinDansSticker
                         ? pDoc.zogsooliinDansSticker
                         : pDoc.zogsooliinDans ||
-                          pDoc.zogsooliinDansSticker ||
-                          null;
+                        pDoc.zogsooliinDansSticker ||
+                        null;
                   }
                 } catch (pErr) {
                   console.warn(
@@ -2827,9 +2827,9 @@ const qpayNekhemjlekhMultipleCallbackHandler = async (req, res, next) => {
     // үлдэгдлээс хэтрүүлэхгүйгээр хуваарилна. Илүү гарвал сүүлчийнхэд.
     const qrDun = Number(
       foundQpayRecord?.amount ||
-        foundQpayRecord?.qpay?.amount ||
-        foundQpayRecord?.sukhNekhemjlekh?.pay_amount ||
-        0,
+      foundQpayRecord?.qpay?.amount ||
+      foundQpayRecord?.sukhNekhemjlekh?.pay_amount ||
+      0,
     );
     const bodytTulsun = qpayTulsunNiit > 0 ? qpayTulsunNiit : qrDun;
     const tulultKhuvaarilalt = new Map();
@@ -4004,233 +4004,233 @@ router.get("/pay/info/:invoiceId", async (req, res, next) => {
  * @returns {Promise<{success: boolean, message: string, disabled?: boolean}>}
  */
 async function sanuulgaSmsIlgeeye(invoiceId, explicitKholbolt = null, skipBlock = false) {
-    const { db } = require("zevbackv2");
-    const mongoose = require("mongoose");
-    const NekhemjlekhiinTuukh = require("../models/nekhemjlekhiinTuukh");
-    // `invoiceId` нь нэхэмжлэхийн эсвэл ГЭРЭЭНИЙ id байж болно
+  const { db } = require("zevbackv2");
+  const mongoose = require("mongoose");
+  const NekhemjlekhiinTuukh = require("../models/nekhemjlekhiinTuukh");
+  // `invoiceId` нь нэхэмжлэхийн эсвэл ГЭРЭЭНИЙ id байж болно
 
-    let invoice = null;
-    let foundKholbolt = null;
+  let invoice = null;
+  let foundKholbolt = null;
 
-    const kholboltuudToSearch = explicitKholbolt
-      ? [explicitKholbolt, ...(db.kholboltuud || [])]
-      : (db.kholboltuud || []);
+  const kholboltuudToSearch = explicitKholbolt
+    ? [explicitKholbolt, ...(db.kholboltuud || [])]
+    : (db.kholboltuud || []);
 
-    const targetIdStr = String(invoiceId || "");
-    const isObjectId = mongoose.Types.ObjectId.isValid(targetIdStr);
+  const targetIdStr = String(invoiceId || "");
+  const isObjectId = mongoose.Types.ObjectId.isValid(targetIdStr);
 
-    for (const kholbolt of kholboltuudToSearch) {
-      if (!kholbolt) continue;
-      try {
-        const NekhemjlekhModel = NekhemjlekhiinTuukh(kholbolt);
-        let inv = null;
-        if (isObjectId) {
-          try {
-            inv = await NekhemjlekhModel.findById(targetIdStr).lean();
-          } catch (e) { }
+  for (const kholbolt of kholboltuudToSearch) {
+    if (!kholbolt) continue;
+    try {
+      const NekhemjlekhModel = NekhemjlekhiinTuukh(kholbolt);
+      let inv = null;
+      if (isObjectId) {
+        try {
+          inv = await NekhemjlekhModel.findById(targetIdStr).lean();
+        } catch (e) { }
+      }
+
+      if (!inv) {
+        // Fallback: try finding by gereeniiId (retrieve the latest unpaid or active invoice of this contract)
+        const gereeQuery = isObjectId
+          ? { $or: [{ gereeniiId: targetIdStr }, { gereeniiId: new mongoose.Types.ObjectId(targetIdStr) }] }
+          : { gereeniiId: targetIdStr };
+
+        inv = await NekhemjlekhModel.findOne(gereeQuery)
+          .sort({ ognoo: -1, createdAt: -1 })
+          .lean();
+      }
+
+      if (inv) {
+        invoice = inv;
+        foundKholbolt = kholbolt;
+        break;
+      }
+    } catch (err) { }
+  }
+
+  if (!invoice) {
+    return { success: false, message: "Нэхэмжлэх олдсонгүй." };
+  }
+
+  // `utas` дотор зай, null, хоосон мөр тохиолддог
+  let dugaaruud = (Array.isArray(invoice.utas) ? invoice.utas : [invoice.utas])
+    .map((d) => String(d ?? "").replace(/\s+/g, ""))
+    .filter((d) => /^\d{8}$/.test(d));
+
+  // Утасны дугаар нэхэмжлэх дээр байхгүй бол гэрээнээс нөхөж хайна
+  if (dugaaruud.length === 0 && invoice.gereeniiId && foundKholbolt) {
+    try {
+      const GereeModel = require("../models/geree")(foundKholbolt);
+      const g = await GereeModel.findById(invoice.gereeniiId).select("utas").lean();
+      if (g && g.utas) {
+        const extra = (Array.isArray(g.utas) ? g.utas : [g.utas])
+          .map((d) => String(d ?? "").replace(/\s+/g, ""))
+          .filter((d) => /^\d{8}$/.test(d));
+        dugaaruud.push(...extra);
+      }
+    } catch (_) { }
+  }
+
+  if (dugaaruud.length === 0) {
+    return {
+      success: false,
+      message: "Оршин суугчийн утасны дугаар буруу эсвэл олдсонгүй.",
+    };
+  }
+
+  // 1. Calculate overall outstanding balance
+  let overallUldegdel = Number(invoice.niitTulbur) || 0;
+  if (invoice.gereeniiId && foundKholbolt) {
+    try {
+      const GuilgeeModel = require("../models/guilgeeAvlaguud")(foundKholbolt);
+      if (GuilgeeModel) {
+        const gid = String(invoice.gereeniiId);
+        const matchConditions = [{ gereeniiId: gid }];
+        if (mongoose.Types.ObjectId.isValid(gid)) {
+          matchConditions.push({ gereeniiId: new mongoose.Types.ObjectId(gid) });
         }
 
-        if (!inv) {
-          // Fallback: try finding by gereeniiId (retrieve the latest unpaid or active invoice of this contract)
-          const gereeQuery = isObjectId
-            ? { $or: [{ gereeniiId: targetIdStr }, { gereeniiId: new mongoose.Types.ObjectId(targetIdStr) }] }
-            : { gereeniiId: targetIdStr };
-
-          inv = await NekhemjlekhModel.findOne(gereeQuery)
-            .sort({ ognoo: -1, createdAt: -1 })
-            .lean();
-        }
-
-        if (inv) {
-          invoice = inv;
-          foundKholbolt = kholbolt;
-          break;
-        }
-      } catch (err) { }
-    }
-
-    if (!invoice) {
-      return { success: false, message: "Нэхэмжлэх олдсонгүй." };
-    }
-
-    // `utas` дотор зай, null, хоосон мөр тохиолддог
-    let dugaaruud = (Array.isArray(invoice.utas) ? invoice.utas : [invoice.utas])
-      .map((d) => String(d ?? "").replace(/\s+/g, ""))
-      .filter((d) => /^\d{8}$/.test(d));
-
-    // Утасны дугаар нэхэмжлэх дээр байхгүй бол гэрээнээс нөхөж хайна
-    if (dugaaruud.length === 0 && invoice.gereeniiId && foundKholbolt) {
-      try {
-        const GereeModel = require("../models/geree")(foundKholbolt);
-        const g = await GereeModel.findById(invoice.gereeniiId).select("utas").lean();
-        if (g && g.utas) {
-          const extra = (Array.isArray(g.utas) ? g.utas : [g.utas])
-            .map((d) => String(d ?? "").replace(/\s+/g, ""))
-            .filter((d) => /^\d{8}$/.test(d));
-          dugaaruud.push(...extra);
-        }
-      } catch (_) {}
-    }
-
-    if (dugaaruud.length === 0) {
-      return {
-        success: false,
-        message: "Оршин суугчийн утасны дугаар буруу эсвэл олдсонгүй.",
-      };
-    }
-
-    // 1. Calculate overall outstanding balance
-    let overallUldegdel = Number(invoice.niitTulbur) || 0;
-    if (invoice.gereeniiId && foundKholbolt) {
-      try {
-        const GuilgeeModel = require("../models/guilgeeAvlaguud")(foundKholbolt);
-        if (GuilgeeModel) {
-          const gid = String(invoice.gereeniiId);
-          const matchConditions = [{ gereeniiId: gid }];
-          if (mongoose.Types.ObjectId.isValid(gid)) {
-            matchConditions.push({ gereeniiId: new mongoose.Types.ObjectId(gid) });
-          }
-
-          const result = await GuilgeeModel.aggregate([
-            { $match: { $or: matchConditions } },
-            {
-              $group: {
-                _id: null,
-                uldegdel: { $sum: "$dun" },
-              },
+        const result = await GuilgeeModel.aggregate([
+          { $match: { $or: matchConditions } },
+          {
+            $group: {
+              _id: null,
+              uldegdel: { $sum: "$dun" },
             },
-          ]);
-          if (result && result.length > 0) {
-            const currentBal = result[0]?.uldegdel || 0;
-            if (currentBal > 0) {
-              overallUldegdel = Number(currentBal.toFixed(2));
-            }
+          },
+        ]);
+        if (result && result.length > 0) {
+          const currentBal = result[0]?.uldegdel || 0;
+          if (currentBal > 0) {
+            overallUldegdel = Number(currentBal.toFixed(2));
           }
         }
-      } catch (balErr) {
-        console.error("❌ Failed to calculate outstanding balance for reminder SMS:", balErr.message);
       }
+    } catch (balErr) {
+      console.error("❌ Failed to calculate outstanding balance for reminder SMS:", balErr.message);
     }
+  }
 
-    if (overallUldegdel <= 0) {
-      if (invoice.tuluv !== "Төлсөн" && Number(invoice.niitTulbur) > 0) {
-        overallUldegdel = Number(invoice.niitTulbur);
-      } else {
-        return { success: false, message: "Төлөх төлбөрийн үлдэгдэл байхгүй байна." };
-      }
+  if (overallUldegdel <= 0) {
+    if (invoice.tuluv !== "Төлсөн" && Number(invoice.niitTulbur) > 0) {
+      overallUldegdel = Number(invoice.niitTulbur);
+    } else {
+      return { success: false, message: "Төлөх төлбөрийн үлдэгдэл байхгүй байна." };
     }
+  }
 
-    // 2. Format Cyrillic/Mongolian message with outstanding balance and pay link
-    const tootStr = invoice.toot ? `${invoice.toot} tootod ` : "";
+  // 2. Format Cyrillic/Mongolian message with outstanding balance and pay link
+  const tootStr = invoice.toot ? `${invoice.toot} tootod ` : "";
 
-    let paymentToken = invoice.paymentToken;
-    if (!paymentToken) {
-      paymentToken = require("crypto").randomBytes(4).toString("hex");
-      try {
-        const NekhemjlekhModel = NekhemjlekhiinTuukh(foundKholbolt);
-        await NekhemjlekhModel.findByIdAndUpdate(invoice._id, {
-          $set: { paymentToken: paymentToken }
-        });
-      } catch (saveErr) {
-        console.error("❌ Failed to save generated paymentToken:", saveErr.message);
-      }
+  let paymentToken = invoice.paymentToken;
+  if (!paymentToken) {
+    paymentToken = require("crypto").randomBytes(4).toString("hex");
+    try {
+      const NekhemjlekhModel = NekhemjlekhiinTuukh(foundKholbolt);
+      await NekhemjlekhModel.findByIdAndUpdate(invoice._id, {
+        $set: { paymentToken: paymentToken }
+      });
+    } catch (saveErr) {
+      console.error("❌ Failed to save generated paymentToken:", saveErr.message);
     }
-    const rawServer = (process.env.UNDSEN_SERVER || process.env.API_URL || process.env.WEB_URL || "https://amarhome.mn").trim().replace(/\/+$/, "");
-    const webBase = rawServer.startsWith("http") ? rawServer : `https://${rawServer}`;
-    const paymentLink = `${webBase}/pay/${paymentToken}`;
+  }
+  const rawServer = (process.env.UNDSEN_SERVER || process.env.API_URL || process.env.WEB_URL || "https://amarhome.mn").trim().replace(/\/+$/, "");
+  const webBase = rawServer.startsWith("http") ? rawServer : `https://${rawServer}`;
+  const paymentLink = `${webBase}/pay/${paymentToken}`;
 
-    const msgText = `Tulbur sanuulakh. ${tootStr} uldegdel dun: ${new Intl.NumberFormat("mn-MN").format(overallUldegdel)}. Tulukh kholboos: ${paymentLink}`;
+  const msgText = `Tulbur sanuulakh. ${tootStr} uldegdel dun: ${new Intl.NumberFormat("mn-MN").format(overallUldegdel)}. Tulukh kholboos: ${paymentLink}`;
 
-    // 3. CallPro SMS API Settings
-    const ENABLE_SMS = true; // Set to true to re-enable SMS service
-    if (!ENABLE_SMS) {
-      console.log(`⚠️ [qpayRoute] Reminder SMS sending is temporarily disabled.`);
+  // 3. CallPro SMS API Settings
+  const ENABLE_SMS = true; // Set to true to re-enable SMS service
+  if (!ENABLE_SMS) {
+    console.log(`⚠️ [qpayRoute] Reminder SMS sending is temporarily disabled.`);
+    return {
+      success: false,
+      message: "SMS сервис түр идэвхгүй байна (SMS disabled)",
+      disabled: true,
+    };
+  }
+
+  if (!skipBlock) {
+    const { tulburiinSmsZovshoorokhEsekh } = require("../utils/baiguullagiinTokhirgoo");
+    const allowed = await tulburiinSmsZovshoorokhEsekh(invoice.baiguullagiinId, invoice.barilgiinId);
+    if (!allowed) {
+      console.log(`⚠️ [qpayRoute] Reminder SMS sending is disabled by settings.`);
       return {
         success: false,
-        message: "SMS сервис түр идэвхгүй байна (SMS disabled)",
+        message: "Төлбөрийн мессеж илгээх тохиргоо унтраалттай байна",
         disabled: true,
       };
     }
+  }
 
-    if (!skipBlock) {
-      const { tulburiinSmsZovshoorokhEsekh } = require("../utils/baiguullagiinTokhirgoo");
-      const allowed = await tulburiinSmsZovshoorokhEsekh(invoice.baiguullagiinId, invoice.barilgiinId);
-      if (!allowed) {
-        console.log(`⚠️ [qpayRoute] Reminder SMS sending is disabled by settings.`);
-        return {
-          success: false,
-          message: "Төлбөрийн мессеж илгээх тохиргоо унтраалттай байна",
-          disabled: true,
-        };
-      }
-    }
+  const key = "6aa0a8979c469149c507aa7f3d196656";
+  const dugaar = "72002002";
+  const activeUrl = "https://api-text.callpro.mn/v1/sms/send";
 
-    const key = "aa8e588459fdd9b7ac0b809fc29cfae3";
-    const dugaar = "72002002";
-    const activeUrl = "https://api-text.callpro.mn/v1/sms/send";
-
-    const axios = require("axios");
-    const sendPromises = dugaaruud.map(async (phone) => {
-      try {
-        const response = await axios.post(activeUrl, {
-          key: key,
-          from: dugaar,
-          brand: 234, // AmarHome — CallPro-ийн илгээгч нэр
-          to: phone,
-          text: msgText,
-        }, {
-          headers: {
-            "x-api-key": key,
-            "api-key": key,
-            "Authorization": `Bearer ${key}`,
-            "Content-Type": "application/json"
-          }
-        });
-
-        // Save to MsgTuukh
-        try {
-          const MsgTuukh = require("../models/msgTuukh");
-          const MsgTuukhModel = MsgTuukh(foundKholbolt);
-          await MsgTuukhModel.create({
-            baiguullagiinId: invoice.baiguullagiinId,
-            barilgiinId: invoice.barilgiinId || "",
-            dugaar: [phone],
-            gereeniiId: invoice.gereeniiId || "",
-            msg: msgText,
-            msgIlgeekhKey: key,
-            msgIlgeekhDugaar: dugaar,
-          });
-        } catch (dbErr) {
-          console.error("❌ Failed to save MsgTuukh:", dbErr.message);
+  const axios = require("axios");
+  const sendPromises = dugaaruud.map(async (phone) => {
+    try {
+      const response = await axios.post(activeUrl, {
+        key: key,
+        from: dugaar,
+        brand: 234, // AmarHome — CallPro-ийн илгээгч нэр
+        to: phone,
+        text: msgText,
+      }, {
+        headers: {
+          "x-api-key": key,
+          "api-key": key,
+          "Authorization": `Bearer ${key}`,
+          "Content-Type": "application/json"
         }
+      });
 
-        return response.data;
-      } catch (err) {
-        const callproAldaa =
-          err?.response?.data?.error ||
-          err?.response?.data?.message ||
-          err.message;
-        console.error(`❌ Failed to send SMS to ${phone}:`, callproAldaa);
-        throw new Error(`${phone}: ${callproAldaa}`);
+      // Save to MsgTuukh
+      try {
+        const MsgTuukh = require("../models/msgTuukh");
+        const MsgTuukhModel = MsgTuukh(foundKholbolt);
+        await MsgTuukhModel.create({
+          baiguullagiinId: invoice.baiguullagiinId,
+          barilgiinId: invoice.barilgiinId || "",
+          dugaar: [phone],
+          gereeniiId: invoice.gereeniiId || "",
+          msg: msgText,
+          msgIlgeekhKey: key,
+          msgIlgeekhDugaar: dugaar,
+        });
+      } catch (dbErr) {
+        console.error("❌ Failed to save MsgTuukh:", dbErr.message);
       }
-    });
 
-    // Нэг дугаар унасан ч бусад нь илгээгдсэн бол ХЭСЭГЧЛЭН амжилт.
-    // `Promise.all` нь эхний уналт дээр бусдын үр дүнг хаядаг.
-    const durslel = await Promise.allSettled(sendPromises);
-    const unasan = durslel.filter((d) => d.status === "rejected");
-
-    if (unasan.length === durslel.length) {
-      return {
-        success: false,
-        message: unasan.map((d) => d.reason?.message).join("; "),
-      };
+      return response.data;
+    } catch (err) {
+      const callproAldaa =
+        err?.response?.data?.error ||
+        err?.response?.data?.message ||
+        err.message;
+      console.error(`❌ Failed to send SMS to ${phone}:`, callproAldaa);
+      throw new Error(`${phone}: ${callproAldaa}`);
     }
+  });
 
+  // Нэг дугаар унасан ч бусад нь илгээгдсэн бол ХЭСЭГЧЛЭН амжилт.
+  // `Promise.all` нь эхний уналт дээр бусдын үр дүнг хаядаг.
+  const durslel = await Promise.allSettled(sendPromises);
+  const unasan = durslel.filter((d) => d.status === "rejected");
+
+  if (unasan.length === durslel.length) {
     return {
-      success: true,
-      message: "Төлбөр сануулах SMS-ийг амжилттай илгээлээ.",
+      success: false,
+      message: unasan.map((d) => d.reason?.message).join("; "),
     };
+  }
+
+  return {
+    success: true,
+    message: "Төлбөр сануулах SMS-ийг амжилттай илгээлээ.",
+  };
 }
 
 router.post(
@@ -4304,7 +4304,7 @@ router.post(
           durslel.aldaatai.length === 0
             ? `${durslel.ilgeesen.length} SMS илгээгдлээ.`
             : `${durslel.ilgeesen.length}/${davkhardalgui.length} илгээгдлээ. ` +
-              `${durslel.aldaatai.length} мөрд алдаа гарлаа.`,
+            `${durslel.aldaatai.length} мөрд алдаа гарлаа.`,
       });
     } catch (err) {
       next(err);

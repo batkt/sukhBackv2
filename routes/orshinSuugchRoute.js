@@ -221,7 +221,7 @@ router.post("/orshinSuugchiinMashinKhadgalya", tokenShalgakh, async (req, res, n
           existingTenant.forEach((c) =>
             existingPlates.add(String(c.mashiniiDugaar || "").trim().toUpperCase())
           );
-        } catch (e) {}
+        } catch (e) { }
       }
 
       const hasNewCar = validCars.some(
@@ -266,7 +266,7 @@ router.post("/orshinSuugchiinMashinKhadgalya", tokenShalgakh, async (req, res, n
           jagsaalt.forEach((c) =>
             odooBaigaa.add(String(c.mashiniiDugaar || "").trim().toUpperCase()),
           );
-        } catch (_) {}
+        } catch (_) { }
       }
       const khasagdakh = [...odooBaigaa].filter((d) => d && !ireedui.has(d));
       if (khasagdakh.length > 0) {
@@ -307,7 +307,7 @@ router.post("/orshinSuugchiinMashinKhadgalya", tokenShalgakh, async (req, res, n
       ).filter(
         (m) => !ireedDugaaruud.has(String(m.mashiniiDugaar || "").trim().toUpperCase()),
       );
-    } catch (_) {}
+    } catch (_) { }
     req._auditUstgalAlgasakh = true;
 
     // 1. Tenant DB
@@ -1132,14 +1132,14 @@ router.post("/orshinSuugch", tokenShalgakh, async (req, res, next) => {
         ? req.body.toots
         : toot
           ? [
-              {
-                toot,
-                davkhar,
-                orts,
-                turul: req.body.turul || "Орон сууц",
-                barilgiinId,
-              },
-            ]
+            {
+              toot,
+              davkhar,
+              orts,
+              turul: req.body.turul || "Орон сууц",
+              barilgiinId,
+            },
+          ]
           : [];
 
     if (unitsToCheck.length > 0) {
@@ -1404,14 +1404,14 @@ router.put("/orshinSuugch/:id", tokenShalgakh, async (req, res, next) => {
         ? req.body.toots
         : req.body.toot
           ? [
-              {
-                toot: String(req.body.toot).trim(),
-                davkhar: req.body.davkhar ? String(req.body.davkhar).trim() : "",
-                orts: req.body.orts ? String(req.body.orts).trim() : "",
-                turul: req.body.turul || "Орон сууц",
-                barilgiinId: updateBarilgiinId,
-              },
-            ]
+            {
+              toot: String(req.body.toot).trim(),
+              davkhar: req.body.davkhar ? String(req.body.davkhar).trim() : "",
+              orts: req.body.orts ? String(req.body.orts).trim() : "",
+              turul: req.body.turul || "Орон сууц",
+              barilgiinId: updateBarilgiinId,
+            },
+          ]
           : [];
 
     if (unitsToCheckPut.length > 0) {
@@ -1948,7 +1948,7 @@ router.post(
           const phone = String(user.utas).replace(/\D/g, "");
           if (phone && phone.length === 8) {
             const smsText = `[AmarHome] Танд нэвтрэх шинэ нууц үг олгогдлоо: ${shineNuutsUg.trim()}`;
-            const key = "aa8e588459fdd9b7ac0b809fc29cfae3";
+            const key = "6aa0a8979c469149c507aa7f3d196656";
             const senderNumber = "72002002";
 
             let tukhainKholbolt = db.erunkhiiKholbolt;

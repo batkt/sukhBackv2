@@ -678,7 +678,7 @@ router.get(
                     Mashin(kholbolt).updateOne(
                       { _id: mashin._id },
                       { $set: { turul: "Харилцагч", zochinTurul: "Харилцагч" } }
-                    ).exec().catch(() => {});
+                    ).exec().catch(() => { });
                   }
                   return {
                     ...doc,
@@ -848,7 +848,7 @@ router.get(
                 Mashin(kholbolt).updateOne(
                   { _id: mashin._id },
                   { $set: { turul: "Харилцагч", zochinTurul: "Харилцагч" } }
-                ).exec().catch(() => {});
+                ).exec().catch(() => { });
               }
               return {
                 ...doc,
@@ -1133,7 +1133,7 @@ router.post("/zogsoolSdkService", tokenShalgakh, async (req, res, next) => {
               alreadyExited: true,
             });
           }
-        } catch (_) {}
+        } catch (_) { }
       }
     }
 
@@ -5394,7 +5394,7 @@ router.post(
           }
         }
         if (msgnuud?.length > 0) {
-          var msgIlgeekhKey = "aa8e588459fdd9b7ac0b809fc29cfae3";
+          var msgIlgeekhKey = "6aa0a8979c469149c507aa7f3d196656";
           var msgIlgeekhDugaar = "72002032";
           msgIlgeeye(
             msgnuud,

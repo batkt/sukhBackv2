@@ -288,7 +288,7 @@ router.route("/msgIlgeeye").post(tokenShalgakh, async (req, res, next) => {
     const msgIlgeekhKey =
       (baiguullaga?.tokhirgoo?.msgIlgeekhKey &&
         String(baiguullaga.tokhirgoo.msgIlgeekhKey).trim()) ||
-      "aa8e588459fdd9b7ac0b809fc29cfae3";
+      "6aa0a8979c469149c507aa7f3d196656";
     const msgIlgeekhDugaar =
       (baiguullaga?.tokhirgoo?.msgIlgeekhDugaar &&
         String(baiguullaga.tokhirgoo.msgIlgeekhDugaar).trim()) ||

@@ -147,7 +147,7 @@ async function sendInvoiceSmsNotification(kholbolt, invoiceId, baiguullagiinId, 
     }
 
     // CallPro SMS Settings
-    const key = "aa8e588459fdd9b7ac0b809fc29cfae3";
+    const key = "6aa0a8979c469149c507aa7f3d196656";
     const dugaar = "72002002";
     const activeUrl = "https://api-text.callpro.mn/v1/sms/send";
 

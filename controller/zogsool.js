@@ -145,7 +145,7 @@ module.exports.zogsoolMsgIlgeeye = async function zogsoolMsgIlgeeye() {
         }
       }
       if (msgnuud.length > 0) {
-        var msgIlgeekhKey = "aa8e588459fdd9b7ac0b809fc29cfae3";
+        var msgIlgeekhKey = "6aa0a8979c469149c507aa7f3d196656";
         var msgIlgeekhDugaar = "72002002";
         msgIlgeeye(
           msgnuud,

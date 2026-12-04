@@ -31,7 +31,7 @@ const { msgIlgeeye } = require("./orshinSuugch");
 const { getKholboltByBaiguullagiinId } = require("../utils/dbConnection");
 
 /** CallPro-гийн тохиргоо — оршин суугчийн урсгалтай ижил. */
-const MSG_KEY = "aa8e588459fdd9b7ac0b809fc29cfae3";
+const MSG_KEY = "6aa0a8979c469149c507aa7f3d196656";
 const MSG_DUGAAR = "72002002";
 
 /** Кодны зорилго. Загвар дээрх enum-ын утга. */

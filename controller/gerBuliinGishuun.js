@@ -27,7 +27,7 @@ const {
   gishuuniiKhariuBelgeye,
 } = require("../utils/gerBuliinGishuun");
 
-const MSG_KEY = "aa8e588459fdd9b7ac0b809fc29cfae3";
+const MSG_KEY = "6aa0a8979c469149c507aa7f3d196656";
 const MSG_DUGAAR = "72002002";
 const URILGA_KHUCHINTEI_TSAG = 24; // цаг
 const KOD_KHUCHINTEI_MINUT = 10;

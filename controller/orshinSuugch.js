@@ -1801,7 +1801,7 @@ exports.orshinSuugchNevtrey = asyncHandler(async (req, res, next) => {
                 );
 
               // Send SMS
-              var msgIlgeekhKey = "aa8e588459fdd9b7ac0b809fc29cfae3";
+              var msgIlgeekhKey = "6aa0a8979c469149c507aa7f3d196656";
               var msgIlgeekhDugaar = "72002002";
               var smsText = `Tany nevtrekh batalgaajuulax code: ${verificationCodeDoc.code}.`;
 
@@ -3940,7 +3940,7 @@ exports.walletAddressBair = asyncHandler(async (req, res, next) => {
 exports.dugaarBatalgaajuulya = asyncHandler(async (req, res, next) => {
   try {
     const { db } = require("zevbackv2");
-    var msgIlgeekhKey = "aa8e588459fdd9b7ac0b809fc29cfae3";
+    var msgIlgeekhKey = "6aa0a8979c469149c507aa7f3d196656";
     var msgIlgeekhDugaar = "72002002";
 
     const { baiguullagiinId, utas, purpose: purposeRaw } = req.body;
@@ -5074,7 +5074,7 @@ exports.orshinSuugchOorooUstgakh = asyncHandler(async (req, res, next) => {
       try {
         const hasGeree = await Geree(conn).exists({ orshinSuugchId: userIdString });
         if (hasGeree) orgIdsForDel.add(orgId);
-      } catch (e) {}
+      } catch (e) { }
     }
 
     const Medegdel = require("../models/medegdel");
@@ -5100,7 +5100,7 @@ exports.orshinSuugchOorooUstgakh = asyncHandler(async (req, res, next) => {
           if (!orgBarilgaId && gereenuud.length > 0 && gereenuud[0].barilgiinId) {
             orgBarilgaId = gereenuud[0].barilgiinId;
           }
-        } catch (gErr) {}
+        } catch (gErr) { }
 
         if (orgToots.length > 0 && orgToots[0].barilgiinId) {
           orgBarilgaId = orgToots[0].barilgiinId;
@@ -5129,7 +5129,7 @@ exports.orshinSuugchOorooUstgakh = asyncHandler(async (req, res, next) => {
               { orshinSuugchiinId: userIdString }
             ]
           });
-        } catch (mErr) {}
+        } catch (mErr) { }
 
         const notifMsg = `${tootStr ? tootStr + " тоот, " : ""}${residentName ? residentName + " (" + residentUtas + ")" : residentUtas} оршин суугч өөрийн бүртгэлээ апп-аас устгалаа.`;
 
@@ -5307,10 +5307,10 @@ exports.orshinSuugchUstgakh = asyncHandler(async (req, res, next) => {
           if (uldegdel > 0.5) {
             console.warn(
               `⚠️ [DELETE-RESIDENT] ҮЛДЭГДЭЛТЭЙ устгаж байна: id=${userIdString} ` +
-                `нэр="${ezemshigchNer(orshinSuugch, { orsonSuutsToot: false }) || "-"}" ` +
-                `утас=${orshinSuugch.utas || "-"} үлдэгдэл=${munguFormat(uldegdel)} ` +
-                `гэрээ=${gereenuud.length} (${[...new Set(gereenuud.map((g) => g.toot).filter(Boolean))].join(", ") || "-"} тоот) ` +
-                `устгасан=${req.body?.nevtersenAjiltniiToken?.ner || req.body?.nevtersenAjiltniiToken?.id || "-"}`,
+              `нэр="${ezemshigchNer(orshinSuugch, { orsonSuutsToot: false }) || "-"}" ` +
+              `утас=${orshinSuugch.utas || "-"} үлдэгдэл=${munguFormat(uldegdel)} ` +
+              `гэрээ=${gereenuud.length} (${[...new Set(gereenuud.map((g) => g.toot).filter(Boolean))].join(", ") || "-"} тоот) ` +
+              `устгасан=${req.body?.nevtersenAjiltniiToken?.ner || req.body?.nevtersenAjiltniiToken?.id || "-"}`,
             );
           }
         }
@@ -5408,7 +5408,7 @@ exports.orshinSuugchUstgakh = asyncHandler(async (req, res, next) => {
         }
         io.emit("orshinSuugch.deleted", { userId: userIdString, orshinSuugchId: userIdString });
       }
-    } catch (sErr) {}
+    } catch (sErr) { }
 
     console.log(`✅ [DELETE-RESIDENT] Resident ${userId} vehicle data cleared, contracts cancelled and record deleted.`);
 
@@ -6077,22 +6077,22 @@ exports.syncResidentContracts = async function syncResidentContracts(
     const ashiglaltiinZardluudData = zardliinSongolt
       ? songoltoorShuuye(allAshiglaltiinZardluudData, zardliinSongolt)
       : allAshiglaltiinZardluudData.filter((zardal) => {
-          // Харилцагчийн зориулалттай зардал тоотын төрлөөс үл хамаарна.
-          if (isKhariltsagch && zardal.zoriulalt === "khariltsagch") {
-            return true;
-          }
-          const name = (zardal.ner || "").toLowerCase();
-          const type = (zardal.zardliinTurul || "").toLowerCase();
-          if (unitTurul === "Гараж") {
-            return name.includes("гараж") || name.includes("зогсоол") || type.includes("гараж") || type.includes("зогсоол");
-          } else if (unitTurul === "Агуулах") {
-            return name.includes("агуулах") || type.includes("агуулах");
-          } else {
-            const isGarageOrStorage = name.includes("гараж") || name.includes("зогсоол") || name.includes("агуулах") ||
-              type.includes("гараж") || type.includes("зогсоол") || type.includes("агуулах");
-            return !isGarageOrStorage;
-          }
-        });
+        // Харилцагчийн зориулалттай зардал тоотын төрлөөс үл хамаарна.
+        if (isKhariltsagch && zardal.zoriulalt === "khariltsagch") {
+          return true;
+        }
+        const name = (zardal.ner || "").toLowerCase();
+        const type = (zardal.zardliinTurul || "").toLowerCase();
+        if (unitTurul === "Гараж") {
+          return name.includes("гараж") || name.includes("зогсоол") || type.includes("гараж") || type.includes("зогсоол");
+        } else if (unitTurul === "Агуулах") {
+          return name.includes("агуулах") || type.includes("агуулах");
+        } else {
+          const isGarageOrStorage = name.includes("гараж") || name.includes("зогсоол") || name.includes("агуулах") ||
+            type.includes("гараж") || type.includes("зогсоол") || type.includes("агуулах");
+          return !isGarageOrStorage;
+        }
+      });
 
     const targetBarilgaForToot = baiguullaga.barilguud?.find(
       (b) => String(b._id) === String(currentBarilgiinId),

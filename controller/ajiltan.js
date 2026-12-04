@@ -49,7 +49,7 @@ async function nevtreltiinTuukhKhadgalya(tuukh, tukhainBaaziinKholbolt) {
     try {
       var axiosKhariu = await axios.get(
         "https://api.ipgeolocation.io/ipgeo?apiKey=8ee349f1c7304c379fdb6b855d1e9df4&ip=" +
-          tuukh.ip.toString(),
+        tuukh.ip.toString(),
       );
       ipTuukh = new IpTuukh(tukhainBaaziinKholbolt)();
       ipTuukh.ognoo = new Date();
@@ -60,11 +60,11 @@ async function nevtreltiinTuukhKhadgalya(tuukh, tukhainBaaziinKholbolt) {
       tuukh.bairshilUls = ipTuukh.bairshilUls;
       tuukh.bairshilKhot = ipTuukh.bairshilKhot;
       await ipTuukh.save();
-    } catch (err) {}
+    } catch (err) { }
   }
   await tuukh.save();
 }
- 
+
 function nevtreltiinKhariuBeltgeye({
   ajiltan,
   baiguullaga,
@@ -151,7 +151,7 @@ function nevtreltiinKhariuBeltgeye({
             var ua = useragent.parse(source);
             var tuukh = new NevtreltiinTuukh(db.erunkhiiKholbolt)();
             tuukh.ajiltniiId = ajiltan._id;
-           
+
             tuukh.ajiltniiNer = !!zevtabsAjiltan
               ? `ZevTabs - ${zevtabsAjiltan.ner}`
               : ajiltan.ner;
@@ -227,7 +227,7 @@ exports.ajiltanNevtrey = asyncHandler(async (req, res, next) => {
   }
 });
 
- 
+
 exports.zevtabsNevtrelt = asyncHandler(async (req, res, next) => {
   const { db } = require("zevbackv2");
   const nevtersen = req.body.nevtersenAjiltniiToken;
@@ -268,13 +268,13 @@ exports.zevtabsNevtrelt = asyncHandler(async (req, res, next) => {
   });
 });
 
- 
+
 exports.zevtabsNevtreltSolikh = asyncHandler(async (req, res, next) => {
   const io = req.app.get("socketio");
   const { db } = require("zevbackv2");
   const Code = ZevtabsNevtreltCode(db.erunkhiiKholbolt);
 
- 
+
   const codeObject = await Code.findOneAndDelete({
     code: req.body.code,
     ustgakhOgnoo: { $gte: new Date() },
@@ -328,13 +328,13 @@ exports.backAvya = asyncHandler(async (req, res, next) => {
     const { db } = require("zevbackv2");
     var backupDB = exec(
       "mongodump --host=" +
-        "localhost" +
-        " --port=" +
-        "27017" +
-        " --db=" +
-        tukhainBaaziinKholbolt.baaziinNer +
-        " --archive=dump.tar" +
-        "  --gzip",
+      "localhost" +
+      " --port=" +
+      "27017" +
+      " --db=" +
+      tukhainBaaziinKholbolt.baaziinNer +
+      " --archive=dump.tar" +
+      "  --gzip",
       (err, stdout, stderr) => {
         if (err) {
           res.send(err);
@@ -627,7 +627,7 @@ function msgIlgeeye(
         msg.msg = jagsaalt[index].text;
         msg.msgIlgeekhKey = key;
         msg.msgIlgeekhDugaar = dugaar;
-        msg.save().catch(() => {});
+        msg.save().catch(() => { });
 
         const responseRaw = Array.isArray(body) && body[0] ? body[0] : body;
         if (Array.isArray(khariu)) {
@@ -870,7 +870,7 @@ exports.orlogiinMsgIlgeeye = asyncHandler(
   async (tsag, baiguullagiinId = null) => {
     try {
       const { db } = require("zevbackv2");
-      var msgIlgeekhKey = "aa8e588459fdd9b7ac0b809fc29cfae3";
+      var msgIlgeekhKey = "6aa0a8979c469149c507aa7f3d196656";
       var msgIlgeekhDugaar = "72002002";
       var baiguullaguud;
       if (!!baiguullagiinId) {
@@ -986,7 +986,7 @@ exports.orlogiinMsgIlgeeye = asyncHandler(
                   barilgiinNer = baiguullaga.barilguud.find(
                     (x) => x._id == a._id,
                   ).ner;
-                } catch (aldaa) {}
+                } catch (aldaa) { }
                 barilgiinNer = await orchuulya(barilgiinNer);
                 text =
                   text +
@@ -1204,7 +1204,7 @@ exports.orlogiinMsgIlgeeye = asyncHandler(
           continue;
         }
       }
-    } catch (error) {}
+    } catch (error) { }
   },
 );
 
@@ -1251,7 +1251,7 @@ exports.licenseOgnooShalgakh = asyncHandler(
                     )
                       io.emit(`autoLogout${baiguullagiinId}`, khariu);
                   }
-                } catch (err) {}
+                } catch (err) { }
               },
             );
           }
